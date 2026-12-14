@@ -455,7 +455,7 @@ const schema = {
                   <input id="email" name="email" type="email" required autocomplete="email" />
                 </div>
                 <div class="field">
-                  <label for="phone">Telefon</label>
+                  <label for="phone">Telefon (soovitame: vastame kiiremini)</label>
                   <input id="phone" name="phone" autocomplete="tel" />
                 </div>
                 <div class="field full">
@@ -1235,6 +1235,10 @@ const schema = {
                 topic: "digiteekaart",
                 company_name: payload.company || payload.rikCompanyName || "",
                 request_summary: [
+                  // Kontaktiread esimesena, et 600 märgi lõikamine neid ei lõikaks.
+                  payload.person && `Nimi: ${payload.person.trim().slice(0, 80)}`,
+                  payload.role && `Roll: ${payload.role.trim().slice(0, 80)}`,
+                  payload.phone && `Telefon: ${payload.phone.trim().slice(0, 30)}`,
                   payload.topic && `Teema: ${payload.topic}`,
                   payload.fundingNeed && `Soov: ${payload.fundingNeed}`,
                   payload.companySize && `Suurus: ${payload.companySize}`,
