@@ -2,6 +2,7 @@
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { fundingRulesReviewedAt, supportPrograms, roundLabel } from "../data/supportPrograms";
+import { organizationId, organizationNode, siteContactChannel } from "../data/organization";
 import "../styles/global.css";
 
 const eisRoadmapUrl = "https://eis.ee/teenused/digitaliseerimise-teekaardi-toetus/";
@@ -14,37 +15,22 @@ const supportProgramJsonUrl = "https://digiteekaart.ee/funding-programs.json";
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435",
-      contactPoint: {
-        "@type": "ContactPoint",
-        contactType: "customer support",
-        telephone: "+37258180435",
-        email: "info@02signal.ai",
-        areaServed: "EE",
-        availableLanguage: ["et"]
-      }
-    },
+    organizationNode,
     {
       "@type": "WebSite",
       "@id": "https://digiteekaart.ee/#website",
       name: "Digiteekaart.ee",
       url: "https://digiteekaart.ee/",
-      publisher: { "@id": "https://digiteekaart.ee/#organization" },
+      publisher: { "@id": organizationId },
       inLanguage: "et"
     },
     {
       "@type": "Service",
+      availableChannel: siteContactChannel,
       "@id": "https://digiteekaart.ee/#service",
       name: "Digitaliseerimise teekaardi ettevalmistus ja eelhindamine",
       serviceType: "Digitaliseerimise teekaart, EIS toetuse ettevalmistus, ettevõtte digiplaan",
-      provider: { "@id": "https://digiteekaart.ee/#organization" },
+      provider: { "@id": organizationId },
       areaServed: "EE",
       audience: {
         "@type": "Audience",
@@ -59,7 +45,7 @@ const schema = {
       url: supportProgramJsonUrl,
       inLanguage: "et",
       dateModified: fundingRulesReviewedAt,
-      creator: { "@id": "https://digiteekaart.ee/#organization" },
+      creator: { "@id": organizationId },
       isBasedOn: supportPrograms.map((program) => program.sourceUrl)
     }
   ]
