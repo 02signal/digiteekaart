@@ -1,6 +1,7 @@
 ---
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
+import { roundLabel } from "../data/supportPrograms";
 import "../styles/global.css";
 
 const checkedAt = "02.06.2026";
@@ -245,19 +246,19 @@ const schema = {
             <article class="card">
               <span class="stat">kuni 10 000 €</span>
               <h3>Digiteekaardi koostamine</h3>
-              <p>Kui ettevõte sobib tingimustega, võib teekaardi koostamine olla esimene toetatav samm.</p>
+              <p>Kui ettevõte sobib tingimustega, võib teekaardi koostamine olla esimene toetatav samm. Toetus on {roundLabel("digital_roadmap")}.</p>
               <a href={roadmapUrl} target="_blank" rel="noreferrer">EIS ametlik leht</a>
             </article>
             <article class="card">
               <span class="stat">2 000-5 000 €</span>
               <h3>RTE tarkvara/liidestus</h3>
-              <p>Kui esimene töö on juba väga konkreetne, võib väike tarkvara või liidestuse toetus olla kiirem tee.</p>
+              <p>Kui esimene töö on juba väga konkreetne, võib väike tarkvara või liidestuse toetus olla kiirem tee. Toetus on {roundLabel("rte_software")}.</p>
               <a href={rteSoftwareUrl} target="_blank" rel="noreferrer">EIS ametlik leht</a>
             </article>
             <article class="card">
               <span class="stat">kuni 35 000 €</span>
               <h3>Teekaardi arendused</h3>
-              <p>Kui ajakohane teekaart on olemas, võib järgmine samm olla nõustamis- või arendustegevus.</p>
+              <p>Kui ajakohane teekaart on olemas, võib järgmine samm olla nõustamis- või arendustegevus. Toetus on {roundLabel("roadmap_development")}.</p>
               <a href={developmentUrl} target="_blank" rel="noreferrer">EIS ametlik leht</a>
             </article>
           </div>

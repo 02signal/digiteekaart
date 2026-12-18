@@ -1,7 +1,7 @@
 {
   "site": "Digiteekaart.ee",
   "reviewedAt": "2026-06-01",
-  "roundsCheckedAt": "2026-06-10",
+  "roundsCheckedAt": "2026-12-18",
   "importantCaveat": "See on eelhindamise reeglite register, mitte ametlik EIS/RTK otsus. Tingimused ja voorude seis tuleb enne päris taotlust ametlikust allikast üle kontrollida.",
   "dataSources": [
     {
@@ -30,8 +30,8 @@
       "minAverageRevenue": 50000,
       "roadmapRequired": false,
       "roundStatus": "open",
-      "roundStatusText": "Avatud. Taotleda saab jooksvalt, kuni eelarvet jätkub.",
-      "roundCheckedAt": "2026-06-10",
+      "roundStatusText": "Avatud. EIS-i lehe järgi saab toetust taotleda jooksvalt, kuni eelarve maht täitub.",
+      "roundCheckedAt": "2026-12-18",
       "sourceUrl": "https://eis.ee/teenused/rte_tarkvara_toetus/"
     },
     {
@@ -42,9 +42,9 @@
       "ownContributionText": "30-50%",
       "minAverageRevenue": 200000,
       "roadmapRequired": false,
-      "roundStatus": "open_limited",
-      "roundStatusText": "Avatud, aga eelarvet on vähe järel. EIS-i lehe järgi oli 10.06.2026 seisuga alles umbes 183 000 €.",
-      "roundCheckedAt": "2026-06-10",
+      "roundStatus": "closed",
+      "roundStatusText": "Suletud. EIS-i lehe järgi on toetuse taotlemine lõppenud. Uue vooru kuupäeva EIS lehel ei ole.",
+      "roundCheckedAt": "2026-12-18",
       "sourceUrl": "https://eis.ee/teenused/digitaliseerimise-teekaardi-toetus/"
     },
     {
@@ -55,9 +55,9 @@
       "ownContributionText": "30-50%",
       "minAverageRevenue": 200000,
       "roadmapRequired": true,
-      "roundStatus": "open",
-      "roundStatusText": "Avatud. Projekti elluviimise lõpptähtaeg on EIS-i lehe järgi 31.10.2029.",
-      "roundCheckedAt": "2026-06-10",
+      "roundStatus": "closed",
+      "roundStatusText": "Suletud. EIS-i lehe järgi on toetuse taotlemine lõppenud. Kuni 04.11.2026 esitatud taotlused on menetluses ja EIS ütleb, et kõik need ei pruugi menetlusse jõuda. Uue vooru kuupäeva EIS lehel ei ole.",
+      "roundCheckedAt": "2026-12-18",
       "sourceUrl": "https://eis.ee/teenused/digitaliseerimise-teekaardi-arendustegevused-toetus/"
     },
     {
@@ -68,9 +68,9 @@
       "ownContributionText": "50%",
       "minAverageRevenue": 0,
       "roadmapRequired": false,
-      "roundStatus": "open",
-      "roundStatusText": "Avatud. Taotleda saab jooksvalt, kuni eelarvet jätkub. EIS-i lehe järgi oli 10.06.2026 seisuga eelarvest alles umbes 573 000 €.",
-      "roundCheckedAt": "2026-06-10",
+      "roundStatus": "closed",
+      "roundStatusText": "Suletud. EIS-i lehe järgi täitus eelarve 01.09.2026 seisuga ja taotluste vastuvõtt suleti 04.09.2026. Uue vooru kuupäeva EIS lehel ei ole.",
+      "roundCheckedAt": "2026-12-18",
       "sourceUrl": "https://eis.ee/teenused/rte_automatiseerimise_toetus/"
     }
   ]

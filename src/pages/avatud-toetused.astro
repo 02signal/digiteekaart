@@ -4,7 +4,9 @@ import Footer from "../components/Footer.astro";
 import "../styles/global.css";
 import { supportPrograms, fundingRoundsCheckedAt } from "../data/supportPrograms";
 
-const checkedAtText = "10.06.2026";
+const checkedAtText = "18.12.2026";
+const openCount = supportPrograms.filter((program) => program.roundStatus === "open").length;
+const closedCount = supportPrograms.length - openCount;
 const emailHref = "mailto:info@02signal.ai?subject=Avatud%20toetuste%20eelhindamine";
 const schema = {
   "@context": "https://schema.org",
@@ -28,7 +30,7 @@ const schema = {
     {
       "@type": "Article",
       headline: "Millised EIS digitoetused on praegu avatud?",
-      description: "Ülevaade EIS digitaliseerimise toetustest, mis on praegu avatud: summad, omafinantseering, eelarve seis ja kellele need sobivad.",
+      description: "Ülevaade nelja EIS digitaliseerimise toetuse seisust 18.12.2026: üks on avatud, kolm on suletud. Summad, omafinantseering ja kellele need sobivad.",
       inLanguage: "et",
       dateModified: fundingRoundsCheckedAt,
       author: { "@id": "https://digiteekaart.ee/#organization" },
@@ -37,7 +39,7 @@ const schema = {
     },
     {
       "@type": "ItemList",
-      name: "Avatud EIS digitaliseerimise toetused",
+      name: "EIS digitaliseerimise toetused ja nende seis",
       itemListElement: supportPrograms.map((program, index) => ({
         "@type": "ListItem",
         position: index + 1,
@@ -54,17 +56,17 @@ const schema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Avatud toetused 2026 | Millised EIS digitoetused on praegu avatud?</title>
+    <title>Avatud toetused 2026 | Millised EIS digitoetused on praegu avatud ja millised suletud?</title>
     <meta
       name="description"
-      content="Kõik neli EIS digitaliseerimise toetust on praegu avatud. Vaadake summad, omafinantseering, eelarve seis ja kellele iga toetus sobib. Seis kontrollitud 10.06.2026."
+      content="Neljast EIS digitaliseerimise toetusest on 18.12.2026 seisuga avatud üks (tarkvara kasutuselevõtt, 2 000–5 000 €). Kolm on suletud. Vaadake summad, omafinantseering ja kellele iga toetus sobib."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://digiteekaart.ee/avatud-toetused/" />
     <meta property="og:title" content="Avatud EIS digitoetused 2026 – seis ühel lehel" />
     <meta
       property="og:description"
-      content="Millised digitaliseerimise toetused on praegu avatud, kui palju raha on alles ja milline võiks teie ettevõttele sobida."
+      content="Millised EIS digitaliseerimise toetused on praegu avatud, millised on suletud ja milline võiks teie ettevõttele sobida."
     />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://digiteekaart.ee/avatud-toetused/" />
@@ -92,9 +94,10 @@ const schema = {
           <span class="eyebrow">Toetuste seis ühel lehel</span>
           <h1>Millised digitoetused on praegu avatud?</h1>
           <p>
-            Praegu on avatud kõik neli EIS-i digitaliseerimise toetust. Üks asi on aga oluline:
-            taotleda saab ainult seni, kuni eelarves raha jätkub, ja teekaardi toetuse eelarvest
-            on suur osa juba kasutatud.
+            Neljast EIS-i digitaliseerimise toetusest on praegu avatud {openCount} ja suletud {closedCount}.
+            Avatud on tarkvara kasutuselevõtu ja liidestamise toetus (2 000–5 000 €, omafinantseering 50%).
+            Digiteekaardi toetus, teekaardi arendustegevuste toetus ja suurem automatiseerimise toetus
+            on suletud. EIS ei ole nende uue vooru kuupäeva avaldanud.
           </p>
           <div class="actions">
             <a class="btn btn-primary" href="/#eelhindamine" data-track-event="cta_click" data-track-label="open_funding_hero_eelhindamine">Kontrolli, mis teile sobib</a>
@@ -107,19 +110,22 @@ const schema = {
       <section class="white">
         <div class="section-inner">
           <div class="section-head compact-head">
-            <span class="kicker">Neli toetust, neli eri olukorda</span>
+            <span class="kicker">Neli toetust ja nende seis</span>
             <h2>Valige rida, mis kõlab nagu teie ettevõte.</h2>
           </div>
           <div class="measure-list">
             {supportPrograms.map((program) => (
               <article class="measure-card">
                 <div>
-                  <span class={`status-tag ${program.roundStatus === "open_limited" ? "status-amber" : "status-green"}`}>
-                    {program.roundStatus === "open_limited" ? "Avatud – eelarvet vähe järel" : "Avatud"}
+                  <span class={`status-tag ${program.roundStatus === "open" ? "status-green" : "status-amber"}`}>
+                    {program.roundStatus === "open" ? "Avatud" : "Suletud"}
                   </span>
                   <h3>{program.shortName}</h3>
                   <p>{program.plainUse}</p>
                   {program.budgetRemainingText && <p><strong>{program.budgetRemainingText}</strong></p>}
+                  {program.roundStatus !== "open" && (
+                    <p><strong>Avatud alternatiiv praegu: tarkvara kasutuselevõtu ja liidestamise toetus (2 000–5 000 €).</strong></p>
+                  )}
                 </div>
                 <dl>
                   <div><dt>Toetus</dt><dd>{program.supportText}</dd></div>
@@ -143,19 +149,19 @@ const schema = {
       <section class="ice">
         <div class="section-inner">
           <div class="section-head compact-head">
-            <span class="kicker">Mida "avatud" päriselt tähendab</span>
+            <span class="kicker">Mida "avatud" ja "suletud" tähendab</span>
             <h2>Avatud voor ei tähenda, et raha jätkub kõigile.</h2>
           </div>
           <div class="simple-cards">
             <article>
               <strong>1</strong>
               <h3>Taotlemine käib jooksvalt</h3>
-              <p>Tähtaega ei ole. Taotlusi võetakse vastu seni, kuni eelarves raha jätkub. Kes ees, see mees.</p>
+              <p>Avatud tarkvara toetuse lehel tähtaega ei ole. EIS ütleb, et toetust saab taotleda jooksvalt, kuni eelarve maht täitub.</p>
             </article>
             <article>
               <strong>2</strong>
-              <h3>Eelarve võib lõppeda enne otsust</h3>
-              <p>Teekaardi toetuse eelarvest oli {checkedAtText} seisuga alles umbes 183 000 €. Kui see on plaanis, tasub liikuda pigem varem kui hiljem.</p>
+              <h3>Suletud toetuse taotlus võib veel menetluses olla</h3>
+              <p>Digiteekaardi arendustegevuste toetuse taotlused, mis esitati kuni 04.11.2026, on EIS-i sõnul menetluses. Kõik need ei pruugi menetlusse jõuda. EIS kirjutab: taotluste menetlemist jätkatakse rahaliste vahendite vabanemisel.</p>
             </article>
             <article>
               <strong>3</strong>
@@ -183,7 +189,7 @@ const schema = {
         <div class="section-inner contact">
           <div>
             <span class="kicker">Järgmine samm</span>
-            <h2>Kahe minutiga selgeks: milline neist neljast on teie ettevõtte jaoks loogiline?</h2>
+            <h2>Kahe minutiga selgeks: mis on teie ettevõtte jaoks praegu loogiline samm?</h2>
             <p>Sisestage eelhindamisse ettevõtte nimi ja müügitulu suurusjärk – leht näitab kohe, milline toetus võib sobida.</p>
             <div class="inline-actions">
               <a class="btn btn-primary" href="/#eelhindamine" data-track-event="cta_click" data-track-label="open_funding_bottom_eelhindamine">Tee eelhindamine</a>

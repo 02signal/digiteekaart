@@ -1,5 +1,5 @@
 export const fundingRulesReviewedAt = "2026-06-01";
-export const fundingRoundsCheckedAt = "2026-06-10";
+export const fundingRoundsCheckedAt = "2026-12-18";
 
 export const supportPrograms = [
   {
@@ -18,7 +18,7 @@ export const supportPrograms = [
     sourceUrl: "https://eis.ee/teenused/rte_tarkvara_toetus/",
     sourceCheckedAt: fundingRulesReviewedAt,
     roundStatus: "open",
-    roundStatusText: "Avatud. Taotleda saab jooksvalt, kuni eelarvet jätkub.",
+    roundStatusText: "Avatud. EIS-i lehe järgi saab toetust taotleda jooksvalt, kuni eelarve maht täitub.",
     budgetRemainingText: null,
     roundCheckedAt: fundingRoundsCheckedAt
   },
@@ -37,9 +37,9 @@ export const supportPrograms = [
     ownerAnswer: "Sobib siis, kui enne arendust on vaja otsustada, mida teha esimesena.",
     sourceUrl: "https://eis.ee/teenused/digitaliseerimise-teekaardi-toetus/",
     sourceCheckedAt: fundingRulesReviewedAt,
-    roundStatus: "open_limited",
-    roundStatusText: "Avatud, aga eelarvet on vähe järel. Taotleda saab jooksvalt, kuni eelarvet jätkub.",
-    budgetRemainingText: "EIS-i lehe järgi oli 10.06.2026 seisuga eelarvest alles umbes 183 000 €.",
+    roundStatus: "closed",
+    roundStatusText: "Suletud. EIS-i lehe järgi on toetuse taotlemine lõppenud. Uue vooru kuupäeva EIS lehel ei ole.",
+    budgetRemainingText: null,
     roundCheckedAt: fundingRoundsCheckedAt
   },
   {
@@ -57,8 +57,8 @@ export const supportPrograms = [
     ownerAnswer: "See on tavaliselt järgmine samm pärast ajakohast digiteekaarti.",
     sourceUrl: "https://eis.ee/teenused/digitaliseerimise-teekaardi-arendustegevused-toetus/",
     sourceCheckedAt: fundingRulesReviewedAt,
-    roundStatus: "open",
-    roundStatusText: "Avatud. Projekti elluviimise lõpptähtaeg on EIS-i lehe järgi 31.10.2029.",
+    roundStatus: "closed",
+    roundStatusText: "Suletud. EIS-i lehe järgi on toetuse taotlemine lõppenud. Kuni 04.11.2026 esitatud taotlused on menetluses ja EIS ütleb, et kõik need ei pruugi menetlusse jõuda. Uue vooru kuupäeva EIS lehel ei ole.",
     budgetRemainingText: null,
     roundCheckedAt: fundingRoundsCheckedAt
   },
@@ -77,9 +77,17 @@ export const supportPrograms = [
     ownerAnswer: "Võib sobida suuremale liidestusele, aga seda ei tohi lubada ilma lisakontrollita.",
     sourceUrl: "https://eis.ee/teenused/rte_automatiseerimise_toetus/",
     sourceCheckedAt: fundingRulesReviewedAt,
-    roundStatus: "open",
-    roundStatusText: "Avatud. Taotleda saab jooksvalt, kuni eelarvet jätkub.",
-    budgetRemainingText: "EIS-i lehe järgi oli 10.06.2026 seisuga eelarvest alles umbes 573 000 €.",
+    roundStatus: "closed",
+    roundStatusText: "Suletud. EIS-i lehe järgi täitus eelarve 01.09.2026 seisuga ja taotluste vastuvõtt suleti 04.09.2026. Uue vooru kuupäeva EIS lehel ei ole.",
+    budgetRemainingText: null,
     roundCheckedAt: fundingRoundsCheckedAt
   }
 ] as const;
+
+export type SupportProgramId = (typeof supportPrograms)[number]["id"];
+
+// "praegu avatud" / "praegu suletud" – loetakse sama andmestikust nagu leht "Avatud toetused".
+export const roundLabel = (id: SupportProgramId): string => {
+  const program = supportPrograms.find((item) => item.id === id);
+  return program?.roundStatus === "open" ? "praegu avatud" : "praegu suletud";
+};
