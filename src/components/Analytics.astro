@@ -135,8 +135,12 @@ const brand = "digiteekaart";
     captureAttribution();
 
     const track = (eventName, params = {}) => {
+      // Optional page code (body[data-leht-kood]) so one landing page can be
+      // told apart from the rest in every event row.
+      const lehtKood = document.body ? document.body.getAttribute("data-leht-kood") || "" : "";
       const detail = {
         source_path: window.location.pathname,
+        ...(lehtKood ? { leht_kood: lehtKood } : {}),
         ...compactAttribution(),
         ...params,
         // Last on purpose: a caller must not be able to mislabel the brand.
@@ -253,7 +257,7 @@ const brand = "digiteekaart";
       if (contactSection && !target.closest("[data-lead-contact-section]")) return;
       startedForms.add(form);
       track("lead_form_start", {
-        form_name: "digiteekaart_eelhindamine",
+        form_name: form.getAttribute("data-form-name") || "digiteekaart_eelhindamine",
         source_site: form.getAttribute("data-source-site") || "digiteekaart.ee"
       });
     });
