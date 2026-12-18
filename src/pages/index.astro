@@ -896,6 +896,9 @@ const schema = {
         return body.results || [];
       };
 
+      // Page load time, sent to the server as a timing trap (see api/subscribe.js).
+      const formLoadedAt = Date.now();
+
       document.querySelectorAll("[data-site-lead-form]").forEach((form) => {
         if (!(form instanceof HTMLFormElement)) return;
 
@@ -1171,7 +1174,14 @@ const schema = {
           const note = currentForm.querySelector("[data-form-note]");
           const submitButton = currentForm.querySelector("button[type='submit']");
           let data = new FormData(currentForm);
-          if (data.get("website")) return;
+          const honeypot = String(data.get("website") || "");
+          // Server drops anything sent < 3 s or > 24 h after load. No client-side wait on purpose:
+          // a person cannot fill the required fields within 3 s of page load, and waiting here would
+          // let a scripted browser pass the timing trap. A form left open for days asks for a reload.
+          if (Date.now() - formLoadedAt > 20 * 60 * 60 * 1000) {
+            if (note) note.textContent = "Leht on kaua lahti olnud. Palun laadige leht uuesti ja saatke päring uuesti.";
+            return;
+          }
           await ensureRikLookup();
           data = new FormData(currentForm);
 
@@ -1282,7 +1292,9 @@ const schema = {
                 ].filter(Boolean).join(" · ").slice(0, 600),
                 consentContact: payload.consentContact,
                 consentFundingUpdates: payload.consentFundingUpdates,
-                source_site: "funnel_digiteekaart"
+                source_site: "funnel_digiteekaart",
+                website: honeypot,
+                form_ts: formLoadedAt
               })
             });
             const responseBody = await response.json().catch(() => null);
