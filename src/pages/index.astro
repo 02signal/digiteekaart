@@ -1,7 +1,7 @@
 ---
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
-import { fundingRulesReviewedAt, supportPrograms } from "../data/supportPrograms";
+import { fundingRulesReviewedAt, supportPrograms, roundLabel } from "../data/supportPrograms";
 import "../styles/global.css";
 
 const eisRoadmapUrl = "https://eis.ee/teenused/digitaliseerimise-teekaardi-toetus/";
@@ -121,7 +121,7 @@ const schema = {
             <a class="btn btn-secondary" href="tel:+37258180435" data-track-event="phone_click" data-track-label="home_hero_phone">Helista +372 5818 0435</a>
           </div>
           <div class="proof">
-            <div><strong>kuni 10 000 €</strong><span>EIS teekaardi toetus (praegu suletud)</span></div>
+            <div><strong>kuni 10 000 €</strong><span>EIS teekaardi toetus ({roundLabel("digital_roadmap")})</span></div>
             <div><strong>3 aasta plaan</strong><span>kitsaskohad, prioriteedid, maksumus</span></div>
             <div><strong>järgmine samm</strong><span>arendustegevuste toetus võib järgneda</span></div>
           </div>
@@ -143,7 +143,7 @@ const schema = {
             <article class="card">
               <span class="stat">10 000 €</span>
               <h3>Teekaardi toetus</h3>
-              <p>EIS-i lehel on välja toodud toetuse suurimaks summaks kuni 10 000 eurot. Toetuse taotlemine on EIS-i lehe järgi praegu lõppenud.</p>
+              <p>EIS-i lehel on välja toodud toetuse suurimaks summaks kuni 10 000 eurot. Toetuse seis: {roundLabel("digital_roadmap")}.</p>
             </article>
             <article class="card">
               <span class="stat">30-50%</span>
@@ -261,7 +261,7 @@ const schema = {
               <div class="report-window-body">
                 <span class="status-tag status-green">Esialgne otsus</span>
                 <h3>Tasub edasi kontrollida.</h3>
-                <p>Võimalik esimene toetus: kuni 10 000 €, kui tingimused sobivad.</p>
+                <p>Võimalik esimene toetus: kuni 10 000 € ({roundLabel("digital_roadmap")}), kui tingimused sobivad.</p>
                 <div class="report-window-options">
                   <div><strong>1</strong><span>Ise edasi</span></div>
                   <div><strong>2</strong><span>Digiteekaart</span></div>
@@ -301,7 +301,7 @@ const schema = {
             <div class="funding-teaser">
               <span>Esimene rahaline pilt</span>
               <strong>kuni 10 000 €</strong>
-              <p>digiteekaardi toetust (praegu suletud) või kuni 5 000 € väikse tarkvara/liidestuse toetust (praegu avatud), kui tingimused sobivad.</p>
+              <p>digiteekaardi toetust ({roundLabel("digital_roadmap")}) või kuni 5 000 € väikse tarkvara/liidestuse toetust ({roundLabel("rte_software")}), kui tingimused sobivad.</p>
             </div>
           </div>
 
@@ -525,6 +525,8 @@ const schema = {
         minAverageRevenue: number;
         roadmapRequired: boolean;
         ownerAnswer: string;
+        roundStatus: string;
+        roundStatusText: string;
       };
 
       type FundingAssessment = {
@@ -639,6 +641,36 @@ const schema = {
         const roadmapMissing = program?.roadmapRequired && hasRoadmap !== "yes";
         const vtaRisk = deMinimisUsed > 0 && deMinimisLeft < Number(program?.supportMax || 0);
 
+        if (program && program.roundStatus !== "open") {
+          const openSoftware = getProgram(programs, "rte_software");
+          const softwareOpen = !!openSoftware && openSoftware.roundStatus === "open";
+          const closedTitle = `${program.shortName} on praegu suletud.`;
+          if (softwareOpen && openSoftware && averageRevenue >= Number(openSoftware.minAverageRevenue || 0) && averageRevenue > 0) {
+            return {
+              status: "võib_sobida",
+              program: openSoftware,
+              title: `${closedTitle} Praegu on avatud RTE tarkvara või liidestuse toetus.`,
+              copy: `${program.roundStatusText} Sisestatud keskmine müügitulu on umbes ${formatEuro(averageRevenue)}. Avatud tarkvara või liidestuse toetus võib sobida väiksemale konkreetsele tööle.`,
+              money: openSoftware.supportText,
+              detail: `${openSoftware.ownContributionText} omafinantseering, ${openSoftware.projectRangeText}.`,
+              missing,
+              averageRevenue,
+              deMinimisLeft
+            };
+          }
+          return {
+            status: "risk",
+            program,
+            title: closedTitle,
+            copy: `${program.roundStatusText} Avatud on RTE tarkvara või liidestuse toetus, kui keskmine müügitulu on vähemalt ${formatEuro(Number(openSoftware?.minAverageRevenue || 50000))}.`,
+            money: `${program.supportText} (suletud)`,
+            detail: `${program.ownContributionText} omafinantseering, ${program.projectRangeText}.`,
+            missing,
+            averageRevenue,
+            deMinimisLeft
+          };
+        }
+
         let status = "võib_sobida";
         let title = `${program?.shortName || "Toetus"} võib olla kõige loogilisem esimene tee.`;
         let copy = program?.ownerAnswer || "See vajab lisakontrolli.";
@@ -727,7 +759,7 @@ const schema = {
 
         const summary = `${assessment.title} ${assessment.copy}`.trim();
         form.querySelector("[data-assessment-field='summary']")?.setAttribute("value", summary);
-        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", assessment.program?.shortName || "");
+        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "");
         form.querySelector("[data-assessment-field='support']")?.setAttribute("value", assessment.money || "");
         form.querySelector("[data-assessment-field='missing']")?.setAttribute("value", assessment.missing.join("; "));
 
@@ -1174,7 +1206,7 @@ const schema = {
             deMinimisLeft: assessment.deMinimisLeft || 0,
             hasRoadmap: String(data.get("hasRoadmap") || ""),
             fundingNeed: String(data.get("fundingNeed") || ""),
-            recommendedProgram: assessment.program?.shortName || "",
+            recommendedProgram: assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "",
             possibleSupport: assessment.money || "",
             assessmentSummary: `${assessment.title} ${assessment.copy}`.trim(),
             missingChecks: assessment.missing.join("; "),

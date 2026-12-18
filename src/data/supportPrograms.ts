@@ -83,3 +83,11 @@ export const supportPrograms = [
     roundCheckedAt: fundingRoundsCheckedAt
   }
 ] as const;
+
+export type SupportProgramId = (typeof supportPrograms)[number]["id"];
+
+// "praegu avatud" / "praegu suletud" – loetakse sama andmestikust nagu leht "Avatud toetused".
+export const roundLabel = (id: SupportProgramId): string => {
+  const program = supportPrograms.find((item) => item.id === id);
+  return program?.roundStatus === "open" ? "praegu avatud" : "praegu suletud";
+};
