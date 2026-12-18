@@ -1,13 +1,45 @@
 ---
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
-import { roundLabel } from "../data/supportPrograms";
+import { roundLabel, supportPrograms } from "../data/supportPrograms";
 import "../styles/global.css";
 
 const checkedAt = "18.12.2026";
 const rteSoftwareUrl = "https://eis.ee/teenused/rte_tarkvara_toetus/";
-const roadmapUrl = "https://eis.ee/teenused/digitaliseerimise-teekaardi-toetus/";
-const emailHref = "mailto:info@02signal.ai?subject=RTE%20tarkvara%20v%C3%B5i%20liidestuse%20eelhindamine";
+const emailHref = "mailto:info@02signal.ai?subject=Liidestus%20kindla%20hinnaga%20-%20pakkumise%20p%C3%A4ring";
+const pageUrl = "https://digiteekaart.ee/rte-tarkvara-liidestus/";
+// Toetuse olek tuleb andmetest (src/data/supportPrograms.ts), mitte tekstist.
+const rteProgram = supportPrograms.find((item) => item.id === "rte_software");
+const rteOpen = rteProgram?.roundStatus === "open";
+
+const faqItems = [
+  {
+    question: "Kas toetus katab kogu töö?",
+    answer:
+      "Ei. Toetus on 2 000–5 000 € ja kuni 50% abikõlblikest kuludest. Käibemaks ei ole abikõlblik. Olemasoleva tarkvara üldine arendus ja versiooniuuendus ei ole abikõlblik. Ülejäänud osa tasute ise."
+  },
+  {
+    question: "Millal tohib tööd alustada?",
+    answer:
+      "Siduvat lepingut ei tohi sõlmida enne taotluse esitamist. Seetõttu teeme enne taotlust ainult pakkumise. Töö algab pärast toetuse otsust."
+  },
+  {
+    question: "Kui kaua see võtab?",
+    answer:
+      "EIS menetleb taotlust kuni 10 tööpäeva. Puuduste korral võib see pikeneda. Töö enda aja ütleme pakkumises, sest see sõltub süsteemidest."
+  },
+  {
+    question: "Mis saab, kui toetust ei tule?",
+    answer:
+      "Siis ei ole teil kohustust tööd tellida. Töö algab pärast toetuse otsust. Kui soovite, teeme töö sama kindla hinnaga ilma toetuseta. Toetuse üle otsustab EIS, mitte meie."
+  },
+  {
+    question: "Kas tehisaru lahendus on toetatav?",
+    answer:
+      "Toetus katab tehisaru ainult siis, kui tulemus on automaatne andmevahetus kahe tarkvara vahel. Kontrollime iga juhtumit enne taotlust."
+  }
+];
+
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
@@ -24,25 +56,33 @@ const schema = {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Avaleht", item: "https://digiteekaart.ee/" },
-        { "@type": "ListItem", position: 2, name: "RTE tarkvara ja liidestus", item: "https://digiteekaart.ee/rte-tarkvara-liidestus/" }
+        { "@type": "ListItem", position: 2, name: "Liidestus kindla hinnaga", item: pageUrl }
       ]
     },
     {
       "@type": "Article",
-      headline: "RTE tarkvara kasutusele võtmise või liidestamise toetus",
-      description: "Lihtne selgitus, millal RTE tarkvara või liidestuse toetus võib sobida ja miks digiteekaart ei ole selle toetuse eeltingimus.",
+      headline: "Liidestus kahe süsteemi vahel kindla hinnaga",
+      description: "Üks käsitsi töö kahe süsteemi vahel kindla hinnaga ära. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada, toetuse otsustab EIS.",
       inLanguage: "et",
-      dateModified: "2026-05-30",
+      dateModified: "2026-12-18",
       author: { "@id": "https://digiteekaart.ee/#organization" },
       publisher: { "@id": "https://digiteekaart.ee/#organization" },
-      mainEntityOfPage: "https://digiteekaart.ee/rte-tarkvara-liidestus/"
+      mainEntityOfPage: pageUrl
     },
     {
       "@type": "Service",
-      name: "RTE tarkvara ja liidestuse toetuse eelhindamine",
-      serviceType: "Tarkvara kasutuselevõtt, süsteemide liidestamine, RTE toetus",
+      name: "Liidestus kahe süsteemi vahel kindla hinnaga",
+      serviceType: "Tarkvarade liidestamine, andmete automaatne edastus kahe süsteemi vahel",
       provider: { "@id": "https://digiteekaart.ee/#organization" },
       areaServed: "EE"
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqItems.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer }
+      }))
     }
   ]
 };
@@ -53,33 +93,33 @@ const schema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RTE tarkvara ja liidestuse toetus | Kas digiteekaart on vajalik?</title>
+    <title>Liidestus kindla hinnaga | Tarkvara liidestamise toetus 2 000–5 000 € | Digiteekaart.ee</title>
     <meta
       name="description"
-      content="RTE tarkvara kasutusele võtmise või liidestamise toetus võib sobida otse. Digiteekaart ei ole selle toetuse eeltingimus."
+      content="Liidestus kahe süsteemi vahel kindla hinnaga. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada. Küsi kirjalik pakkumine, toetuse otsustab EIS."
     />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://digiteekaart.ee/rte-tarkvara-liidestus/" />
-    <meta property="og:title" content="RTE tarkvara ja liidestuse toetus lihtsas keeles" />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:title" content="Liidestus kahe süsteemi vahel kindla hinnaga" />
     <meta
       property="og:description"
-      content="Kui teil on konkreetne tarkvara või liidestuse töö, võib väike RTE toetus olla kiirem tee kui pikk digiteekaart."
+      content="Üks käsitsi töö vähem. Riigi toetus võib katta 2 000–5 000 €, otsuse teeb EIS."
     />
     <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://digiteekaart.ee/rte-tarkvara-liidestus/" />
+    <meta property="og:url" content={pageUrl} />
     <meta property="og:image" content="https://digiteekaart.ee/hero-digiteekaart.png" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>
-  <body>
+  <body data-leht-kood="liidestus_kindel_hind">
     <header class="topbar">
       <nav class="nav" aria-label="Põhinavigeerimine">
         <a class="brand" href="/">Digiteekaart.ee</a>
         <div class="navlinks">
           <a href="/">Avaleht</a>
-          <a href="/digitaliseerimise-teekaart/">Digiteekaart</a>
+          <a href="/avatud-toetused/">Avatud toetused</a>
           <a href="/faq/">FAQ</a>
-          <a href="/#eelhindamine">Eelhindamine</a>
+          <a href="#vorm">Küsi pakkumist</a>
           <a href="tel:+37258180435" data-track-event="phone_click" data-track-label="rte_nav_phone">+372 5818 0435</a>
         </div>
       </nav>
@@ -88,60 +128,67 @@ const schema = {
     <main class="report-page simple-report">
       <section class="report-hero simple-report-hero">
         <div class="section-inner">
-          <span class="eyebrow">RTE tarkvara ja liidestus</span>
-          <h1>Kui töö on konkreetne, võib väiksem toetus olla kiirem tee.</h1>
+          <span class="eyebrow">Tarkvarade liidestamine</span>
+          <h1>Liidestus kahe süsteemi vahel kindla hinnaga</h1>
           <p>
-            RTE tarkvara kasutusele võtmise või liidestamise toetus võib sobida siis,
-            kui teil on selge praktiline töö: CRM, vorm, andmebaas, e-arve, liidestus
-            ehk kahe programmi ühendamine, või automaatne teavitus.
+            Üks käsitsi töö vähem. Riigi toetus võib katta 2 000–5 000 €.
+            Toetuse üle otsustab EIS, mitte meie.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="/#eelhindamine" data-track-event="cta_click" data-track-label="rte_hero_eelhindamine">Kontrolli sobivust</a>
-            <a class="btn btn-secondary" href={rteSoftwareUrl} target="_blank" rel="noreferrer" data-track-event="official_source_click" data-track-label="rte_hero_eis">Ametlik EIS leht</a>
+            <a class="btn btn-primary" href="#vorm" data-track-event="cta_click" data-track-label="liidestus_hero_pakkumine">Küsi kindla hinnaga pakkumist</a>
+            <a class="btn btn-secondary" href={rteSoftwareUrl} target="_blank" rel="noreferrer" data-track-event="official_source_click" data-track-label="liidestus_hero_eis">Ametlik EIS leht</a>
           </div>
-          <p class="report-date">Toetuse seis kontrollitud: {checkedAt}</p>
+          <p class="report-date">Tingimused kontrollitud: {checkedAt}</p>
         </div>
       </section>
 
       <section class="white">
-        <div class="section-inner owner-verdict">
-          <div>
-            <span class="status-tag status-green">Oluline vastus</span>
-            <h2>Digiteekaart ei ole selle toetuse eeltingimus.</h2>
-            <p>
-              Kui projekt on väike ja selge, ei pea alustama suure teekaardiga. Aga kui te ei tea veel,
-              millist tööd esimesena teha, võib digiteekaart või lühike eelhindamine säästa vale projekti raha.
-            </p>
-          </div>
-          <aside class="owner-callout">
-            <strong>RTE tarkvara/liidestus</strong>
-            <span>2 000-5 000 €</span>
-            <a href={rteSoftwareUrl} target="_blank" rel="noreferrer">Ametlik EIS leht</a>
-          </aside>
+        <div class="section-inner narrow">
+          <h2>Kas tunnete selle ära?</h2>
+          <p>
+            Andmeid tõstetakse käsitsi ühest süsteemist teise. Keegi kopeerib tellimusi,
+            kliente või arveid. See võtab iga nädal aega. Kiirel päeval tekib viga ja keegi peab selle parandama.
+          </p>
+          <p>
+            Kui töö on üks selge ja kordub, saab selle teha automaatseks. Siis ei pea keegi andmeid enam kopeerima.
+          </p>
         </div>
       </section>
 
       <section class="ice">
         <div class="section-inner">
           <div class="section-head compact-head">
-            <span class="kicker">Sobib tavaliselt siis</span>
-            <h2>Kui saate ühe lausega öelda, mis töö tuleb ära teha.</h2>
+            <span class="kicker">Näited</span>
+            <h2>Mis töö võiks olla</h2>
           </div>
           <div class="simple-cards">
             <article>
               <strong>1</strong>
-              <h3>Uus tarkvara kasutusele</h3>
-              <p>Näiteks CRM, tellimuste haldus, tööde planeerimise tööriist või muu lihtne ärisüsteem.</p>
+              <h3>E-pood ja raamatupidamine</h3>
+              <p>Tellimus jõuab arvena raamatupidamisse ilma käsitsi sisestamata.</p>
             </article>
             <article>
               <strong>2</strong>
-              <h3>Kaks süsteemi omavahel rääkima</h3>
-              <p>Näiteks vormist andmed andmebaasi, CRM-ist teavitusse või arvestusest aruandesse.</p>
+              <h3>Kliendihaldus ja arved</h3>
+              <p>Kliendi andmed ja müük jõuavad arveprogrammi ise.</p>
             </article>
             <article>
               <strong>3</strong>
-              <h3>Korduv teavitus automaatseks</h3>
-              <p>Näiteks päring tuleb sisse, töötaja saab teate ja info jõuab õigesse kohta.</p>
+              <h3>Laoseis ja e-pood</h3>
+              <p>Kui kaup saab otsa, näitab e-pood seda kohe.</p>
+            </article>
+            <article>
+              <strong>4</strong>
+              <h3>Tellimused ja tootmise plaan</h3>
+              <p>Uus tellimus jõuab tootmise plaani ilma ümberkirjutamata.</p>
+            </article>
+            <article>
+              <strong>5</strong>
+              <h3>Tehisaru abiline</h3>
+              <p>
+                Saabunud dokumendi loeb tehisaru ja andmed jõuavad süsteemi. Toetus katab tehisaru
+                ainult siis, kui tulemus on automaatne andmevahetus kahe tarkvara vahel.
+              </p>
             </article>
           </div>
         </div>
@@ -149,62 +196,65 @@ const schema = {
 
       <section class="white">
         <div class="section-inner">
-          <div class="funding-snapshot">
-            <div>
-              <span class="status-tag status-blue">Rahaline pilt</span>
-              <h2>See on väiksema töö toetus, mitte suur ümberkorraldus.</h2>
-              <p>
-                EIS lehel on välja toodud toetuse summa 2 000-5 000 eurot ja
-                omafinantseering 50%. Seega peab töö olema praktiline ja mõõdukas.
-              </p>
-            </div>
-            <div class="funding-numbers">
-              <article>
-                <strong>Võimalik toetus</strong>
-                <span>2 000-5 000 €</span>
-                <small>täpne summa sõltub projektist ja ametlikest tingimustest</small>
-              </article>
-              <article>
-                <strong>Projekti kogumaht</strong>
-                <span>umbes 4 000-10 000 €</span>
-                <small>kui omafinantseering on 50%</small>
-              </article>
-            </div>
+          <div class="section-head compact-head">
+            <span class="kicker">Kuidas töö käib</span>
+            <h2>Neli sammu</h2>
+          </div>
+          <div class="simple-cards four">
+            <article>
+              <strong>1</strong>
+              <h3>Tasuta kaardistus</h3>
+              <p>Räägime 30 minutit. Selgitame välja, mis töö käib käsitsi ja mis kaks süsteemi on seotud.</p>
+            </article>
+            <article>
+              <strong>2</strong>
+              <h3>Kindla hinnaga pakkumine</h3>
+              <p>Saate kirjaliku pakkumise. Seal on kirjas, mis on valmis, millal see valmib ja mis on teie töö.</p>
+            </article>
+            <article>
+              <strong>3</strong>
+              <h3>Taotlus, kui toetus sobib</h3>
+              <p>Aitame taotluse vormistada. Otsuse teeb EIS.</p>
+            </article>
+            <article>
+              <strong>4</strong>
+              <h3>Teostus ja üleandmine</h3>
+              <p>Töö on valmis, kui olete tulemuse vastu võtnud. 14 päeva jooksul parandame tasuta, mis ei vasta kokkulepitule.</p>
+            </article>
           </div>
         </div>
       </section>
 
       <section class="ice">
         <div class="section-inner">
-          <div class="section-head compact-head">
-            <span class="kicker">Kumba teed valida?</span>
-            <h2>Kui projekt on selge, vaadake RTE-d. Kui valik on segane, alustage eelhindamisest.</h2>
-          </div>
-          <div class="measure-list">
-            <article class="measure-card">
-              <div>
-                <span class="status-tag status-green">Väike praktiline projekt</span>
-                <h3>RTE tarkvara või liidestus</h3>
-                <p>Sobib, kui teate juba, milline tarkvara, vorm, andmebaas või liidestus tuleb teha.</p>
-              </div>
-              <dl>
-                <div><dt>Toetus</dt><dd>2 000-5 000 €</dd></div>
-                <div><dt>Omafinantseering</dt><dd>50%</dd></div>
-              </dl>
-              <a href={rteSoftwareUrl} target="_blank" rel="noreferrer">EIS</a>
-            </article>
-            <article class="measure-card">
-              <div>
-                <span class="status-tag status-blue">Kui valik on veel lahti</span>
-                <h3>Digitaliseerimise teekaart</h3>
-                <p>Sobib, kui ettevõttes on mitu võimalikku arendust ja vaja on omaniku otsuse alust.</p>
-              </div>
-              <dl>
-                <div><dt>Toetus</dt><dd>kuni 10 000 € ({roundLabel("digital_roadmap")})</dd></div>
-                <div><dt>Omafinantseering</dt><dd>30-50%</dd></div>
-              </dl>
-              <a href={roadmapUrl} target="_blank" rel="noreferrer">EIS</a>
-            </article>
+          <div class="funding-snapshot">
+            <div>
+              <span class="status-tag status-blue">Toetus</span>
+              <h2>Mida toetus katab ja mida mitte</h2>
+              <p>
+                {rteOpen
+                  ? `EIS-i lehe järgi on toetus ${roundLabel("rte_software")}. Taotlusi võetakse vastu, kuni eelarvet jätkub.`
+                  : `EIS-i lehe järgi on toetus ${roundLabel("rte_software")}. Pakkumist saab küsida ka praegu, taotluse saab esitada, kui voor avaneb.`}
+              </p>
+              <ul class="check">
+                <li>Toetus on 2 000–5 000 € ja kuni 50% abikõlblikest kuludest. Käibemaks ei ole abikõlblik.</li>
+                <li>Projekti peab olema kaasatud diginõustaja. Tal peab olema viimase nelja aasta jooksul vähemalt kolme sarnase nõustamise kogemus. Kes on teie projekti diginõustaja, kirjutame pakkumisse.</li>
+                <li>Abikõlblik on diginõustaja teenus, ühekordne tarkvaralitsents või liitumistasu ja tarkvarade liidestamise arenduskulu.</li>
+                <li>Olemasoleva tarkvara üldine arendus ja versiooniuuendus ei ole abikõlblik.</li>
+                <li>Taotleja on Eesti äriühing. Kahe viimase aasta keskmine müügitulu on vähemalt 50 000 €.</li>
+                <li>Töötaja, juhatuse liige või osanik on läbinud tasuta „Ettevõtte digitaliseerimise koolituse“.</li>
+                <li>Ettevõte kasutab e-arvet või võtab selle projekti lõpuks kasutusele.</li>
+                <li>Mõned tegevusalad on välistatud. Kontrollime seda teie ettevõtte juures.</li>
+                <li>Siduvat lepingut ei tohi sõlmida enne taotluse esitamist.</li>
+                <li>Raha makstakse pärast lõpparuande kinnitamist. Töö tasute enne ise.</li>
+                <li>Toetus on vähese tähtsusega abi. Menetlus võtab kuni 10 tööpäeva.</li>
+              </ul>
+              <p>
+                Ametlik info:
+                <a href={rteSoftwareUrl} target="_blank" rel="noreferrer" data-track-event="official_source_click" data-track-label="liidestus_tingimused_eis">EIS-i leht</a>.
+                Tingimused kontrollitud: {checkedAt}.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -212,36 +262,252 @@ const schema = {
       <section class="white">
         <div class="section-inner narrow">
           <div class="plain-warning">
-            <h2>Mida me ei luba?</h2>
+            <h2>Hind ja mida me ei luba</h2>
             <p>
-              Me ei luba toetuse saamist ette. Saame teha eelhinnangu, aidata tingimused läbi
-              kontrollida ja koostada praktilise tööplaani või pakkumise. Ametliku otsuse teeb EIS/RTK.
+              Liidestus kindla hinnaga alates 4 500 € + käibemaks. Täpne hind on kirjalikus pakkumises
+              ja sõltub teie kahest süsteemist. Toetus võib katta kuni poole abikõlblikust kulust.
+            </p>
+            <p>
+              Asutajakliendi hind on alates 4 000 € + käibemaks. See kehtib esimesele kuuele kliendile kuni 31.03.2027.
+              Vastutasuks lubate avaldada juhtumiloo ja annate tagasisidet 60 päeva pärast.
+            </p>
+            <p>
+              Me ei luba toetust. Selle üle otsustab EIS. Töö algab pärast toetuse otsust.
+              Kui toetust ei tule, ei ole teil kohustust tööd tellida.
             </p>
           </div>
         </div>
       </section>
 
-      <section class="navy">
+      <section class="ice">
+        <div class="section-inner">
+          <div class="measure-list">
+            <article class="measure-card">
+              <div>
+                <span class="status-tag status-green">Sobib</span>
+                <h3>Kui teil on üks selge töö</h3>
+                <p>Te oskate nimetada kaks süsteemi, mille vahel andmeid käsitsi tõstetakse.</p>
+              </div>
+            </article>
+            <article class="measure-card">
+              <div>
+                <span class="status-tag status-amber">Ei sobi</span>
+                <h3>Suure infosüsteemi ehituseks</h3>
+                <p>Ei sobi ka siis, kui töö peab algama enne taotlust, aga toetust siiski soovitakse.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="white">
+        <div class="section-inner narrow">
+          <h2>Kes teeb</h2>
+          <p>
+            Töö teeb meie tiim (Ettevõtluskeskus OÜ) koos arendajaga. Arendaja teeb liidestusi
+            ja tehisaru sidumist ettevõtete tarkvaraga.
+          </p>
+        </div>
+      </section>
+
+      <section id="vorm" class="navy">
         <div class="section-inner contact">
           <div>
-            <span class="kicker">Järgmine samm</span>
-            <h2>Kirjeldage ühe lausega, mis töö vajab tegemist.</h2>
-            <p>Ütleme, kas paistab pigem RTE liidestus, digiteekaart või mõni muu tee.</p>
-            <div class="inline-actions">
-              <a class="btn btn-primary" href="/#eelhindamine" data-track-event="cta_click" data-track-label="rte_bottom_eelhindamine">Tee eelhindamine</a>
-              <a class="btn btn-secondary" href="tel:+37258180435" data-track-event="phone_click" data-track-label="rte_bottom_phone">Helista +372 5818 0435</a>
-            </div>
+            <span class="kicker">Küsi pakkumist</span>
+            <h2>Kirjeldage ühte tööd, mis käib praegu käsitsi.</h2>
+            <p>Vastame 2 tööpäeva jooksul ja pakume tasuta 30-minutilise kaardistuse aja.</p>
+            <p>Ametlikku toetuse otsust me ei anna. Selle teeb EIS.</p>
           </div>
-          <aside class="contact-card">
-            <h3>Kontakt</h3>
-            <p>Ettevõtluskeskus OÜ / 02Signal</p>
-            <p><a href={emailHref} data-track-event="email_click" data-track-label="rte_email">info@02signal.ai</a></p>
-            <p><a href="tel:+37258180435" data-track-event="phone_click" data-track-label="rte_contact_phone">+372 5818 0435</a></p>
-          </aside>
+          <div class="contact-card">
+            <form
+              id="lead-form"
+              class="lead-form"
+              data-site-lead-form
+              data-form-name="digiteekaart_liidestus_kindel_hind"
+              data-source-site="funnel_digiteekaart"
+            >
+              <input class="hidden-field" type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="company">Ettevõtte nimi *</label>
+                  <input id="company" name="company" autocomplete="organization" maxlength="120" required />
+                </div>
+                <div class="field">
+                  <label for="regcode">Registrikood</label>
+                  <input id="regcode" name="regcode" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="8 numbrit" />
+                </div>
+                <div class="field full">
+                  <label for="systems">Mis kaks süsteemi? *</label>
+                  <input id="systems" name="systems" maxlength="120" required placeholder="Näiteks: e-pood ja raamatupidamine" />
+                </div>
+                <div class="field full">
+                  <label for="task">Mis töö käib praegu käsitsi? *</label>
+                  <textarea id="task" name="task" maxlength="300" required placeholder="Näiteks: tellimused kopeeritakse käsitsi arveprogrammi"></textarea>
+                </div>
+                <div class="field">
+                  <label for="role">Roll ettevõttes *</label>
+                  <input id="role" name="role" maxlength="80" required placeholder="Omanik / juhatuse liige / juht" />
+                </div>
+                <div class="field">
+                  <label for="email">E-post *</label>
+                  <input id="email" name="email" type="email" autocomplete="email" required placeholder="teie@ettevote.ee" />
+                </div>
+                <div class="field full">
+                  <label for="phone">Telefon</label>
+                  <input id="phone" name="phone" autocomplete="tel" maxlength="30" />
+                </div>
+              </div>
+              <label class="checkbox">
+                <input type="checkbox" name="consent" required />
+                <span>
+                  Nõustun, et Ettevõtluskeskus OÜ kasutab neid andmeid minu päringule vastamiseks ja minuga ühenduse võtmiseks.
+                  <a href="/privaatsus/">Privaatsus</a>
+                </span>
+              </label>
+              <button class="btn btn-primary" type="submit">Küsi kindla hinnaga pakkumist</button>
+              <p class="form-note">Kui saatmine ei õnnestu, avaneb e-kirja varuvariant.</p>
+              <p class="form-note" id="form-status" aria-live="polite"></p>
+            </form>
+            <p>
+              Või helistage:
+              <a href="tel:+37258180435" data-track-event="phone_click" data-track-label="liidestus_contact_phone">+372 5818 0435</a>
+              ·
+              <a href={emailHref} data-track-event="email_click" data-track-label="liidestus_email">info@02signal.ai</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="white">
+        <div class="section-inner narrow">
+          <div class="section-head compact-head">
+            <span class="kicker">Korduma kippuvad küsimused</span>
+            <h2>Küsimused ja vastused</h2>
+          </div>
+          <div class="report-details faq-list">
+            {faqItems.map((item, index) => (
+              <details open={index < 2}>
+                <summary>{item.question}</summary>
+                <div class="detail-body">
+                  <p>{item.answer}</p>
+                </div>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
     </main>
 
-    <Footer label="RTE tarkvara ja liidestuse eelhindamine" />
+    <Footer label="liidestus kindla hinnaga" />
+
+    <script is:inline define:vars={{ emailHref }}>
+      const form = document.querySelector("#lead-form");
+      const formLoadedAt = Date.now();
+      const statusEl = document.querySelector("#form-status");
+      const FORM_NAME = form?.getAttribute("data-form-name") || "digiteekaart_liidestus_kindel_hind";
+      const SOURCE_SITE = form?.getAttribute("data-source-site") || "funnel_digiteekaart";
+      const PAGE_TAG = "rte-tarkvara-liidestus";
+
+      const track = (eventName, params = {}) => {
+        if (typeof window.digiteekaartTrack === "function") {
+          window.digiteekaartTrack(eventName, { form_name: FORM_NAME, source_site: SOURCE_SITE, ...params });
+        }
+      };
+
+      // utm_campaign goes into the request text only as a short, plain token
+      // (no personal data; letters, digits, dash, underscore, dot).
+      const campaignTag = () => {
+        const attribution = typeof window.digiteekaartGetAttribution === "function" ? window.digiteekaartGetAttribution() : {};
+        return String(attribution.utm_campaign || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+      };
+
+      const buildSummary = (data) => {
+        const tail = [`Leht: ${PAGE_TAG}`, campaignTag() && `Kampaania: ${campaignTag()}`]
+          .filter(Boolean)
+          .join(" · ");
+        const head = [
+          "Liidestus kindla hinnaga",
+          data.phone && `Telefon: ${data.phone}`,
+          data.regcode && `Registrikood: ${data.regcode}`,
+          `Roll: ${data.role}`,
+          `Süsteemid: ${data.systems}`,
+          `Töö: ${data.task}`
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        // The tail is short and must survive the 600-character cap.
+        return `${head.slice(0, 600 - tail.length - 3)} · ${tail}`;
+      };
+
+      const mailFallback = (data) => {
+        const body = encodeURIComponent(
+          [
+            "Liidestus kindla hinnaga: pakkumise päring",
+            "",
+            `Ettevõte: ${data.company}`,
+            `Registrikood: ${data.regcode || "-"}`,
+            `Süsteemid: ${data.systems}`,
+            `Töö: ${data.task}`,
+            `Roll: ${data.role}`,
+            `E-post: ${data.email}`,
+            `Telefon: ${data.phone || "-"}`,
+            `Leht: ${PAGE_TAG}`
+          ].join("\n")
+        );
+        window.location.href = `${emailHref}&body=${body}`;
+      };
+
+      form?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        // Hidden honeypot field: a filled value means a bot, drop silently.
+        if (formData.get("website")) return;
+
+        const get = (key) => String(formData.get(key) || "").trim();
+        const data = {
+          company: get("company"),
+          regcode: get("regcode"),
+          systems: get("systems"),
+          task: get("task"),
+          role: get("role"),
+          email: get("email"),
+          phone: get("phone")
+        };
+
+        track("lead_form_submit_attempt");
+        statusEl.textContent = "Saadan...";
+
+        try {
+          const response = await fetch("/api/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "b2b_inquiry",
+              email: data.email,
+              topic: "digiteekaart",
+              company_name: data.company,
+              request_summary: buildSummary(data),
+              source_site: SOURCE_SITE,
+              website: String(formData.get("website") || ""),
+              form_ts: formLoadedAt
+            })
+          });
+          const responseBody = await response.json().catch(() => null);
+          if (response.status === 429) {
+            statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
+            return;
+          }
+          if (!response.ok || !responseBody?.ok) throw new Error(`capture failed: ${response.status}`);
+
+          track("lead_form_submit", { submit_mode: "amos" });
+          form.reset();
+          statusEl.textContent = "Aitäh. Päring on käes. Vastame 2 tööpäeva jooksul.";
+        } catch {
+          // No lead_form_submit here: mailto is only a fallback, not a confirmed submission.
+          statusEl.textContent = "Automaatne saatmine ei õnnestunud. Avan e-kirja varuvariandi.";
+          mailFallback(data);
+        }
+      });
+    </script>
   </body>
 </html>

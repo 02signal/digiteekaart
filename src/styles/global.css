@@ -658,6 +658,10 @@ section {
   gap: 18px;
 }
 
+.simple-cards.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .simple-cards article,
 .owner-next-steps article {
   border: 1px solid var(--line);
@@ -1702,6 +1706,7 @@ textarea {
   .roadmap-money-grid,
   .owner-verdict,
   .funding-snapshot,
+  .simple-cards.four,
   .simple-cards,
   .owner-next-steps,
   .summary-panel,
