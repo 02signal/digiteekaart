@@ -21,7 +21,7 @@ const faqItems = [
   {
     question: "Millal tohib tööd alustada?",
     answer:
-      "Siduvat lepingut ei tohi sõlmida enne taotluse esitamist. Seetõttu ei pane me enne taotlust midagi kirjalikult kinni. Enne töö algust kontrollime EIS-ilt, millal kulu hakkab abikõlblikuks lugema."
+      "Siduvat lepingut ei tohi sõlmida enne taotluse esitamist. Seetõttu teeme enne taotlust ainult pakkumise. Töö algab pärast toetuse otsust."
   },
   {
     question: "Kui kaua see võtab?",
@@ -31,7 +31,7 @@ const faqItems = [
   {
     question: "Mis saab, kui toetust ei tule?",
     answer:
-      "Siis otsustate ise, kas teete töö oma rahaga. Tööd tellima ei pea. Toetuse üle otsustab EIS, mitte meie."
+      "Siis ei ole teil kohustust tööd tellida. Töö algab pärast toetuse otsust. Kui soovite, teeme töö sama kindla hinnaga ilma toetuseta. Toetuse üle otsustab EIS, mitte meie."
   },
   {
     question: "Kas tehisaru lahendus on toetatav?",
@@ -219,7 +219,7 @@ const schema = {
             <article>
               <strong>4</strong>
               <h3>Teostus ja üleandmine</h3>
-              <p>Töö on valmis, kui olete tulemuse vastu võtnud.</p>
+              <p>Töö on valmis, kui olete tulemuse vastu võtnud. 14 päeva jooksul parandame tasuta, mis ei vasta kokkulepitule.</p>
             </article>
           </div>
         </div>
@@ -238,6 +238,7 @@ const schema = {
               </p>
               <ul class="check">
                 <li>Toetus on 2 000–5 000 € ja kuni 50% abikõlblikest kuludest. Käibemaks ei ole abikõlblik.</li>
+                <li>Projekti peab olema kaasatud diginõustaja. Tal peab olema viimase nelja aasta jooksul vähemalt kolme sarnase nõustamise kogemus. Kes on teie projekti diginõustaja, kirjutame pakkumisse.</li>
                 <li>Abikõlblik on diginõustaja teenus, ühekordne tarkvaralitsents või liitumistasu ja tarkvarade liidestamise arenduskulu.</li>
                 <li>Olemasoleva tarkvara üldine arendus ja versiooniuuendus ei ole abikõlblik.</li>
                 <li>Taotleja on Eesti äriühing. Kahe viimase aasta keskmine müügitulu on vähemalt 50 000 €.</li>
@@ -261,10 +262,18 @@ const schema = {
       <section class="white">
         <div class="section-inner narrow">
           <div class="plain-warning">
-            <h2>Mida me ei luba</h2>
+            <h2>Hind ja mida me ei luba</h2>
             <p>
-              Me ei luba toetust. Selle üle otsustab EIS. Pakkumise hind on kirjalik ja kindel.
-              Hinda sellel lehel ei ole, sest see sõltub teie kahest süsteemist.
+              Liidestus kindla hinnaga alates 4 500 € + käibemaks. Täpne hind on kirjalikus pakkumises
+              ja sõltub teie kahest süsteemist. Toetus võib katta kuni poole abikõlblikust kulust.
+            </p>
+            <p>
+              Asutajakliendi hind on alates 4 000 € + käibemaks. See kehtib esimesele kuuele kliendile kuni 31.03.2027.
+              Vastutasuks lubate avaldada juhtumiloo ja annate tagasisidet 60 päeva pärast.
+            </p>
+            <p>
+              Me ei luba toetust. Selle üle otsustab EIS. Töö algab pärast toetuse otsust.
+              Kui toetust ei tule, ei ole teil kohustust tööd tellida.
             </p>
           </div>
         </div>
