@@ -89,6 +89,31 @@ const MAX_OUTCOMES = 24;
 const MAX_OUTCOME_LEN = 240;
 const FORBIDDEN_TEXT_RE = /(@|https?:\/\/|<|>|[\u0000-\u001f])/gi;
 
+// Server-side spam traps (the browser checks alone are bypassed by bots that
+// POST straight to this endpoint). Tripped requests get the SAME reply as a
+// successful one, so a bot learns nothing, and are never forwarded.
+//   honeypot  hidden field `website` is non-empty
+//   no_ts     `form_ts` (page load time, ms since epoch) missing / not a number
+//   too_fast  submitted < 3 s after page load
+//   stale     page loaded > 24 h ago, or load time implausibly far in the future
+// The form only submits through JS (no action attribute, submit is
+// intercepted), so a missing form_ts means a non-browser caller or a very old
+// cached page - it is dropped, not let through.
+export const MIN_FILL_MS = 3000;
+export const MAX_FILL_MS = 24 * 60 * 60 * 1000;
+const FUTURE_SKEW_MS = 5 * 60 * 1000; // tolerate visitor clock running ahead
+
+export function spamReason(body, now = Date.now()) {
+  if (typeof body.website === 'string' ? body.website.trim() !== '' : body.website != null && body.website !== false) return 'honeypot';
+  const ts = body.form_ts;
+  if (typeof ts !== 'number' || !Number.isFinite(ts)) return 'no_ts';
+  if (ts > now + FUTURE_SKEW_MS) return 'stale';
+  const elapsed = now - ts;
+  if (elapsed < MIN_FILL_MS) return 'too_fast';
+  if (elapsed > MAX_FILL_MS) return 'stale';
+  return null;
+}
+
 function readBody(req) {
   return new Promise((resolve) => {
     if (req.body) { resolve(typeof req.body === 'string' ? safeParse(req.body) : req.body); return; }
@@ -181,6 +206,18 @@ export default async function handler(req, res) {
   const field = cleanText(body.field, MAX_FIELD_LEN);
   const outcomes = cleanOutcomes(body.outcomes);
   const sourceSite = ALLOWED_SITES.has(body.source_site) ? body.source_site : 'funnel_digiteekaart';
+
+  // Spam traps run before validation so a bot cannot probe the 400 messages.
+  // GDPR erasure requests are exempt (fail-closed branch below, no form).
+  if (body.kind !== 'account_delete' && body.kind !== 'erasure') {
+    const reason = spamReason(body);
+    if (reason) {
+      // Reason and site only - never email, name, phone or content.
+      console.log(`subscribe: dropped reason=${reason} site=${sourceSite}`);
+      res.status(200).json({ ok: true });
+      return;
+    }
+  }
 
   if (!EMAIL_RE.test(email) || email.length > 254) { res.status(400).json({ message: 'Palun sisesta korrektne e-post.' }); return; }
 
