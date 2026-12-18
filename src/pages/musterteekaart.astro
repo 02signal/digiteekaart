@@ -2,6 +2,7 @@
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel } from "../data/supportPrograms";
+import { organizationId, organizationNode } from "../data/organization";
 import "../styles/global.css";
 
 const checkedAt = "02.06.2026";
@@ -13,15 +14,7 @@ const emailHref = "mailto:info@02signal.ai?subject=Soovin%20musterteekaardi%20j%
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435"
-    },
+    organizationNode,
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -35,8 +28,8 @@ const schema = {
       description: "Lihtsas keeles näidis, milline praktiline digitaliseerimise teekaart aitab omanikul otsustada, mida teha esimesena ja mis võib ära tasuda.",
       inLanguage: "et",
       dateModified: "2026-06-02",
-      author: { "@id": "https://digiteekaart.ee/#organization" },
-      publisher: { "@id": "https://digiteekaart.ee/#organization" },
+      author: { "@id": organizationId },
+      publisher: { "@id": organizationId },
       mainEntityOfPage: "https://digiteekaart.ee/musterteekaart/"
     }
   ]

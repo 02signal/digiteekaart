@@ -1,6 +1,7 @@
 ---
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
+import { organizationId, organizationNode } from "../data/organization";
 import "../styles/global.css";
 import { supportPrograms, fundingRoundsCheckedAt } from "../data/supportPrograms";
 
@@ -11,15 +12,7 @@ const emailHref = "mailto:info@02signal.ai?subject=Avatud%20toetuste%20eelhindam
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435"
-    },
+    organizationNode,
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -33,8 +26,8 @@ const schema = {
       description: "Ülevaade nelja EIS digitaliseerimise toetuse seisust 18.12.2026: üks on avatud, kolm on suletud. Summad, omafinantseering ja kellele need sobivad.",
       inLanguage: "et",
       dateModified: fundingRoundsCheckedAt,
-      author: { "@id": "https://digiteekaart.ee/#organization" },
-      publisher: { "@id": "https://digiteekaart.ee/#organization" },
+      author: { "@id": organizationId },
+      publisher: { "@id": organizationId },
       mainEntityOfPage: "https://digiteekaart.ee/avatud-toetused/"
     },
     {
@@ -56,10 +49,10 @@ const schema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Avatud toetused 2026 | Millised EIS digitoetused on praegu avatud ja millised suletud?</title>
+    <title>Avatud EIS toetused: seis 18.12.2026</title>
     <meta
       name="description"
-      content="Neljast EIS digitaliseerimise toetusest on 18.12.2026 seisuga avatud üks (tarkvara kasutuselevõtt, 2 000–5 000 €). Kolm on suletud. Vaadake summad, omafinantseering ja kellele iga toetus sobib."
+      content="Neljast EIS digitoetusest on 18.12.2026 avatud üks (tarkvara kasutuselevõtt, 2 000–5 000 €). Kolm on suletud. Summad, omafinantseering ja sobivus."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://digiteekaart.ee/avatud-toetused/" />
@@ -183,6 +176,17 @@ const schema = {
               tingimused, VTA jäägi ja maksuvõla alati üle.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section class="ice">
+        <div class="section-inner narrow">
+          <h2>Seotud teenused</h2>
+          <p>
+            Kui meeskond vajab ka tehisaru koolitust, on valik lehel
+            <a href="https://www.ettevotluskeskus.ee/koolitused/otsi/tehisaru/?utm_source=digiteekaart.ee&amp;utm_medium=ristviide&amp;utm_campaign=tehisaru-koolitus&amp;utm_content=blokk">tehisaru koolitused töötajatele</a>.
+            Koolitus on eraldi teenus; toetuse tingimused kontrollib EIS.
+          </p>
         </div>
       </section>
 

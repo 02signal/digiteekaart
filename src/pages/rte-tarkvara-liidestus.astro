@@ -2,6 +2,7 @@
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel, supportPrograms } from "../data/supportPrograms";
+import { organizationId, organizationNode, siteContactChannel } from "../data/organization";
 import "../styles/global.css";
 
 const checkedAt = "18.12.2026";
@@ -43,15 +44,7 @@ const faqItems = [
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435"
-    },
+    organizationNode,
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -60,21 +53,45 @@ const schema = {
       ]
     },
     {
+      "@type": "WebPage",
+      "@id": `${pageUrl}#webpage`,
+      url: pageUrl,
+      name: "Tarkvara liidestamise toetus 2 000–5 000 €",
+      inLanguage: "et",
+      isPartOf: { "@id": "https://digiteekaart.ee/#website" }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://digiteekaart.ee/#website",
+      name: "Digiteekaart.ee",
+      url: "https://digiteekaart.ee/",
+      inLanguage: "et",
+      publisher: { "@id": organizationId }
+    },
+    {
       "@type": "Article",
       headline: "Liidestus kahe süsteemi vahel kindla hinnaga",
       description: "Üks käsitsi töö kahe süsteemi vahel kindla hinnaga ära. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada, toetuse otsustab EIS.",
       inLanguage: "et",
       dateModified: "2026-12-18",
-      author: { "@id": "https://digiteekaart.ee/#organization" },
-      publisher: { "@id": "https://digiteekaart.ee/#organization" },
-      mainEntityOfPage: pageUrl
+      author: { "@id": organizationId },
+      publisher: { "@id": organizationId },
+      mainEntityOfPage: { "@id": `${pageUrl}#webpage` }
     },
     {
       "@type": "Service",
+      availableChannel: siteContactChannel,
+      "@id": `${pageUrl}#service`,
       name: "Liidestus kahe süsteemi vahel kindla hinnaga",
       serviceType: "Tarkvarade liidestamine, andmete automaatne edastus kahe süsteemi vahel",
-      provider: { "@id": "https://digiteekaart.ee/#organization" },
-      areaServed: "EE"
+      description: "Üks käsitsi töö kahe süsteemi vahel kindla hinnaga ära. EIS RTE tarkvara kasutusele võtmise või liidestamise toetus on 2 000–5 000 €; toetuse üle otsustab EIS.",
+      url: pageUrl,
+      provider: { "@id": organizationId },
+      areaServed: { "@type": "Country", name: "Eesti" },
+      audience: {
+        "@type": "BusinessAudience",
+        audienceType: "Väike- ja keskmise suurusega ettevõte, millel on konkreetne tarkvara- või liidestustöö"
+      }
     },
     {
       "@type": "FAQPage",
@@ -93,10 +110,10 @@ const schema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Liidestus kindla hinnaga | Tarkvara liidestamise toetus 2 000–5 000 € | Digiteekaart.ee</title>
+    <title>Tarkvara liidestamise toetus 2 000–5 000 €</title>
     <meta
       name="description"
-      content="Liidestus kahe süsteemi vahel kindla hinnaga. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada. Küsi kirjalik pakkumine, toetuse otsustab EIS."
+      content="Liidestus kahe süsteemi vahel kindla hinnaga. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada. Küsi kirjalik pakkumine, otsustab EIS."
     />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href={pageUrl} />
@@ -152,6 +169,10 @@ const schema = {
           <p>
             Kui töö on üks selge ja kordub, saab selle teha automaatseks. Siis ei pea keegi andmeid enam kopeerima.
           </p>
+          <p>
+            Kui käsitsi töö kordub ühes süsteemis ja kahe süsteemi ühendamist pole vaja (näiteks vorm, teavitus või Exceli tabel),
+            vaadake lehte <a href="https://automatiseerimine.ee/?utm_source=digiteekaart.ee&amp;utm_medium=ristviide&amp;utm_campaign=automatiseerimine&amp;utm_content=lause">korduva töö automatiseerimine</a>.
+          </p>
         </div>
       </section>
 
@@ -191,6 +212,10 @@ const schema = {
               </p>
             </article>
           </div>
+          <p>
+            Kui esimene valu on vana tarkvara, mis ei ühendu muude töövahenditega, selgitab alustamist leht
+            <a href="https://digitaliseerimine.ee/vanad-protsessid/?utm_source=digiteekaart.ee&amp;utm_medium=ristviide&amp;utm_campaign=liidestus&amp;utm_content=lause">vana tarkvara liidestamine</a>.
+          </p>
         </div>
       </section>
 
@@ -253,6 +278,9 @@ const schema = {
                 Ametlik info:
                 <a href={rteSoftwareUrl} target="_blank" rel="noreferrer" data-track-event="official_source_click" data-track-label="liidestus_tingimused_eis">EIS-i leht</a>.
                 Tingimused kontrollitud: {checkedAt}.
+              </p>
+              <p>
+                Kõigi nelja EIS-i digitoetuse seis on lehel <a href="/avatud-toetused/">toetuste seis {checkedAt}</a>.
               </p>
             </div>
           </div>

@@ -2,6 +2,7 @@
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel } from "../data/supportPrograms";
+import { organizationId, organizationNode, siteContactChannel } from "../data/organization";
 import "../styles/global.css";
 
 const checkedAt = "18.12.2026";
@@ -11,15 +12,7 @@ const emailHref = "mailto:info@02signal.ai?subject=Digitaliseerimise%20teekaardi
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435"
-    },
+    organizationNode,
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -33,15 +26,16 @@ const schema = {
       description: "Lihtne selgitus, millal digitaliseerimise teekaart on mõistlik ja mida EIS toetuse eelhindamisel kontrollida.",
       inLanguage: "et",
       dateModified: "2026-05-30",
-      author: { "@id": "https://digiteekaart.ee/#organization" },
-      publisher: { "@id": "https://digiteekaart.ee/#organization" },
+      author: { "@id": organizationId },
+      publisher: { "@id": organizationId },
       mainEntityOfPage: "https://digiteekaart.ee/digitaliseerimise-teekaart/"
     },
     {
       "@type": "Service",
+      availableChannel: siteContactChannel,
       name: "Digitaliseerimise teekaardi eelhindamine ja ettevalmistus",
       serviceType: "EIS digitaliseerimise teekaardi toetuse eelhindamine",
-      provider: { "@id": "https://digiteekaart.ee/#organization" },
+      provider: { "@id": organizationId },
       areaServed: "EE"
     }
   ]

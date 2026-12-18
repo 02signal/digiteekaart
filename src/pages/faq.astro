@@ -1,6 +1,7 @@
 ---
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
+import { organizationId, organizationNode } from "../data/organization";
 import "../styles/global.css";
 
 const checkedAt = "30.05.2026";
@@ -59,15 +60,7 @@ const faqItems = [
 const schema = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://digiteekaart.ee/#organization",
-      name: "Digiteekaart.ee",
-      legalName: "Ettevõtluskeskus OÜ",
-      url: "https://digiteekaart.ee/",
-      email: "info@02signal.ai",
-      telephone: "+37258180435"
-    },
+    organizationNode,
     {
       "@type": "BreadcrumbList",
       itemListElement: [

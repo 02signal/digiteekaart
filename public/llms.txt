@@ -1,5 +1,27 @@
 # Digiteekaart.ee
 
+> Digiteekaart.ee on Ettevõtluskeskus OÜ sait, mis aitab ettevõtjal mõista, milline EIS digitaliseerimise toetus võib sobida, ja teeb tasuta eelhindamise. Seisuga 18.12.2026 on avatud üks neljast toetusest: tarkvara kasutusele võtmise või liidestamise toetus 2 000–5 000 €. Sait ei ole EIS ega RTK ametlik sait.
+
+## Lehed
+
+- [Avaleht ja eelhindamise vorm](https://digiteekaart.ee/): lühike eelhindamine ja esmane vastus toetuse sobivuse kohta.
+- [Avatud toetused](https://digiteekaart.ee/avatud-toetused/): nelja EIS digitoetuse seis seisuga 18.12.2026, summad ja omafinantseering.
+- [Tarkvara liidestamise toetus](https://digiteekaart.ee/rte-tarkvara-liidestus/): EIS RTE toetus 2 000–5 000 €, omafinantseering 50%, seis 18.12.2026; hind on kirjalikus pakkumises.
+- [Digitaliseerimise teekaart](https://digiteekaart.ee/digitaliseerimise-teekaart/): millal teekaart on mõistlik.
+- [KKK](https://digiteekaart.ee/faq/): lühivastused toetuse ja eelhindamise kohta.
+
+## Omanik ja kontakt
+
+- Omanik: Ettevõtluskeskus OÜ (registrikood 14127891)
+- Kontakt: info@02signal.ai, +372 5818 0435
+
+## Seotud saidid
+
+- [Automatiseerimine.ee](https://automatiseerimine.ee/): kui töö on korduv, aga ei ühenda kahte süsteemi.
+- [Küberturvalisuse seaduse eelkontroll](https://teekaart.ee/kuberturvalisuse-seadus/): tasuta kontroll, kas seadus kehtib ettevõttele.
+
+## English summary
+
 Digiteekaart.ee is an Estonian-language website by Ettevõtluskeskus OÜ / 02Signal.
 
 Purpose: help Estonian SME owners quickly understand whether an EIS digitalisation roadmap grant, a smaller RTE software/integration grant, or another practical digitalisation path may be worth checking.
