@@ -125,12 +125,19 @@ test('turnstile: siteverify success -> forwarded', () => withSecret(async () => 
   assert.deepEqual(logs, []);
 }));
 
-test('turnstile: siteverify success=false -> dropped', () => withSecret(async () => {
+test('turnstile: invalid-input-response -> phase 1: forwarded (no drop), codes logged', () => withSecret(async () => {
   mockFetch(async () => ({ ok: true, json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }) }));
   const res = await run({ ...base(), cf_turnstile_response: 'bad' });
-  assert.equal(calls.length, 1); // only siteverify
+  assert.equal(calls.length, 2); // siteverify + ingress
   assert.deepEqual([res.code, res.body], [200, { ok: true }]);
-  assert.deepEqual(logs, ['subscribe: turnstile error-codes=invalid-input-response', 'subscribe: dropped reason=turnstile site=funnel_digiteekaart']);
+  assert.deepEqual(logs, ['subscribe: turnstile error-codes=invalid-input-response', 'subscribe: turnstile=unverified site=funnel_digiteekaart']);
+}));
+
+test('turnstile: timeout-or-duplicate -> forwarded (may be a real person)', () => withSecret(async () => {
+  mockFetch(async () => ({ ok: true, json: async () => ({ success: false, 'error-codes': ['timeout-or-duplicate'] }) }));
+  const res = await run({ ...base(), cf_turnstile_response: 'old' });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(logs, ['subscribe: turnstile error-codes=timeout-or-duplicate', 'subscribe: turnstile=unverified site=funnel_digiteekaart']);
 }));
 
 test('turnstile: invalid-input-secret (our config) -> fail open, forwarded', () => withSecret(async () => {
