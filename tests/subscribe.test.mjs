@@ -7,6 +7,9 @@ const realLog = console.log;
 let calls, logs;
 
 beforeEach(() => {
+  // Vercel's build env carries the real secret; tests must not inherit it
+  // (withSecret sets it explicitly where needed).
+  delete process.env.TURNSTILE_SECRET_KEY;
   calls = [];
   logs = [];
   process.env.AMOS_TOPIC_CAPTURE_URL = 'https://ingress.example/capture';
