@@ -126,7 +126,8 @@ export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile
 export const TURNSTILE_TIMEOUT_MS = 3000;
 
 export async function turnstileReason(body, remoteip) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  // trim: a key pasted with a trailing space/newline must not read as 'invalid'.
+  const secret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
   if (!secret) return null;
   const token = body.cf_turnstile_response;
   if (typeof token !== 'string' || token === '') return 'missing';
@@ -142,7 +143,15 @@ export async function turnstileReason(body, remoteip) {
     });
     const data = await r.json();
     if (data && data.success === true) return null;
-    if (data && data.success === false) return 'turnstile';
+    if (data && data.success === false) {
+      const codes = Array.isArray(data['error-codes']) ? data['error-codes'].map(String) : [];
+      console.log(`subscribe: turnstile error-codes=${codes.join(',') || 'none'}`);
+      // Phase 1 (VM 21.12): NEVER drop on success:false. A key-pair mistake can
+      // also surface as invalid-input-response, and timeout-or-duplicate can be
+      // a real person. Forward, log the codes; a bot-drop rule comes only after
+      // live logs show which codes bots actually get.
+      return 'unverified';
+    }
     return 'unverified';
   } catch {
     return 'unverified';
