@@ -76,3 +76,71 @@ test('spamReason unit', () => {
   assert.equal(spamReason({ website: '', form_ts: now - 3000 }, now), null);
   assert.equal(spamReason({ website: '', form_ts: now - 2999 }, now), 'too_fast');
 });
+
+// --- Cloudflare Turnstile ---
+const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+function mockFetch(siteverify) {
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init });
+    if (url === SITEVERIFY) return siteverify();
+    return { ok: true, status: 200 };
+  };
+}
+const verifyCalls = () => calls.filter((c) => c.url === SITEVERIFY);
+const withSecret = async (fn) => {
+  process.env.TURNSTILE_SECRET_KEY = 'test-secret';
+  try { await fn(); } finally { delete process.env.TURNSTILE_SECRET_KEY; }
+};
+
+test('turnstile: no secret -> passes through, siteverify not called', async () => {
+  delete process.env.TURNSTILE_SECRET_KEY;
+  const res = await run(base());
+  assert.equal(verifyCalls().length, 0);
+  assert.equal(calls.length, 1);
+  assert.deepEqual([res.code, res.body], [200, { ok: true }]);
+});
+
+test('turnstile: secret + missing token -> visible 400 (never silent drop), no forward', () => withSecret(async () => {
+  mockFetch(() => { throw new Error('must not be called'); });
+  const res = await run(base());
+  assert.equal(calls.length, 0);
+  assert.equal(res.code, 400);
+  assert.notEqual(res.body.ok, true);
+  assert.match(res.body.message, /Robotikontroll ei laadinud/);
+  assert.deepEqual(logs, ['subscribe: rejected reason=turnstile_missing site=funnel_digiteekaart']);
+}));
+
+test('turnstile: siteverify success -> forwarded', () => withSecret(async () => {
+  mockFetch(async () => ({ ok: true, json: async () => ({ success: true }) }));
+  const res = await run({ ...base(), cf_turnstile_response: 'tok' });
+  assert.equal(verifyCalls().length, 1);
+  const sent = new URLSearchParams(verifyCalls()[0].init.body);
+  assert.equal(sent.get('secret'), 'test-secret');
+  assert.equal(sent.get('response'), 'tok');
+  assert.equal(calls.length, 2); // siteverify + ingress
+  assert.deepEqual([res.code, res.body], [200, { ok: true }]);
+  assert.deepEqual(logs, []);
+}));
+
+test('turnstile: siteverify success=false -> dropped', () => withSecret(async () => {
+  mockFetch(async () => ({ ok: true, json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }) }));
+  const res = await run({ ...base(), cf_turnstile_response: 'bad' });
+  assert.equal(calls.length, 1); // only siteverify
+  assert.deepEqual([res.code, res.body], [200, { ok: true }]);
+  assert.deepEqual(logs, ['subscribe: dropped reason=turnstile site=funnel_digiteekaart']);
+}));
+
+test('turnstile: fetch throws -> fail open, logged as unverified', () => withSecret(async () => {
+  mockFetch(() => { throw new Error('network down'); });
+  const res = await run({ ...base(), cf_turnstile_response: 'tok' });
+  assert.equal(calls.length, 2); // siteverify attempt + ingress
+  assert.deepEqual([res.code, res.body], [200, { ok: true }]);
+  assert.deepEqual(logs, ['subscribe: turnstile=unverified site=funnel_digiteekaart']);
+}));
+
+test('turnstile: honeypot is checked first (no siteverify call)', () => withSecret(async () => {
+  mockFetch(() => { throw new Error('must not be called'); });
+  await run({ ...base(), website: 'x', cf_turnstile_response: 'tok' });
+  assert.equal(calls.length, 0);
+  assert.match(logs[0], /reason=honeypot/);
+}));

@@ -1,5 +1,6 @@
 ---
 import Analytics from "../components/Analytics.astro";
+import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel, supportPrograms } from "../data/supportPrograms";
 import { organizationId, organizationNode, siteContactChannel } from "../data/organization";
@@ -351,6 +352,7 @@ const schema = {
               data-source-site="funnel_digiteekaart"
             >
               <input class="hidden-field" type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" />
+              <Turnstile />
               <div class="form-grid">
                 <div class="field">
                   <label for="company">Ettevõtte nimi *</label>
@@ -513,10 +515,12 @@ const schema = {
               request_summary: buildSummary(data),
               source_site: SOURCE_SITE,
               website: String(formData.get("website") || ""),
-              form_ts: formLoadedAt
+              form_ts: formLoadedAt,
+              cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
             })
           });
           const responseBody = await response.json().catch(() => null);
+          window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
           if (response.status === 429) {
             statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
             return;

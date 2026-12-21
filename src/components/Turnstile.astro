@@ -1,0 +1,14 @@
+---
+// Cloudflare Turnstile (managed, interaction-only: invisible for most visitors).
+// Rendered only when PUBLIC_TURNSTILE_SITE_KEY is set at build time; otherwise
+// nothing is rendered and api.js is never loaded. The widget adds a hidden
+// input `cf-turnstile-response` to the surrounding <form>; pages send it to
+// /api/subscribe as `cf_turnstile_response`.
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+---
+{siteKey && (
+  <>
+    <div class="cf-turnstile" data-sitekey={siteKey} data-appearance="interaction-only"></div>
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  </>
+)}
