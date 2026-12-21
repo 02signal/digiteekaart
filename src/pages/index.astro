@@ -1,5 +1,6 @@
 ---
 import Analytics from "../components/Analytics.astro";
+import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
 import { fundingRulesReviewedAt, supportPrograms, roundLabel } from "../data/supportPrograms";
 import { organizationId, organizationNode, siteContactChannel } from "../data/organization";
@@ -300,6 +301,7 @@ const schema = {
             data-rik-lookup-url={rikLookupUrl}
           >
             <input class="hidden-field" type="text" name="website" tabindex="-1" autocomplete="off" />
+            <Turnstile />
             <input type="hidden" name="assessmentSummary" data-assessment-field="summary" />
             <input type="hidden" name="recommendedProgram" data-assessment-field="program" />
             <input type="hidden" name="possibleSupport" data-assessment-field="support" />
@@ -1280,10 +1282,12 @@ const schema = {
                 consentFundingUpdates: payload.consentFundingUpdates,
                 source_site: "funnel_digiteekaart",
                 website: honeypot,
-                form_ts: formLoadedAt
+                form_ts: formLoadedAt,
+                cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
               })
             });
             const responseBody = await response.json().catch(() => null);
+            (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
             if (response.status === 429) {
               // The rate limiter working as designed, not a failure - do not
               // fall through to the mailto fallback below (that would tell
