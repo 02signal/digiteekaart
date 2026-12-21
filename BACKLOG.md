@@ -5,7 +5,7 @@
 - Keep all public wording simple enough for a 65+ pragmatic owner.
 - Show money, time saved, and payback wherever it helps the decision.
 - Route funding and support questions to `digiteekaart.ee`.
-- Keep every conversion path measurable in GA4.
+- Keep every conversion path measurable in Umami.
 
 ## Automatiseerimine.ee
 

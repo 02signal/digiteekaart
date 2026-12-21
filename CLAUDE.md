@@ -51,7 +51,7 @@ Support and funding questions should route to `https://digiteekaart.ee/`.
 
 ## Tracking
 
-Keep GA4 events stable:
+Keep analytics events stable (Umami only, no Google Analytics):
 - `tool_start`
 - `tool_completed`
 - `result_high_intent`
