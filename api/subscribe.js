@@ -124,9 +124,11 @@ export function spamReason(body, now = Date.now()) {
 // never lost) or null (verified, or check disabled).
 export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 export const TURNSTILE_TIMEOUT_MS = 3000;
+const BOT_CODES = new Set(['invalid-input-response', 'timeout-or-duplicate']);
 
 export async function turnstileReason(body, remoteip) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  // trim: a key pasted with a trailing space/newline must not read as 'invalid'.
+  const secret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
   if (!secret) return null;
   const token = body.cf_turnstile_response;
   if (typeof token !== 'string' || token === '') return 'missing';
@@ -142,7 +144,15 @@ export async function turnstileReason(body, remoteip) {
     });
     const data = await r.json();
     if (data && data.success === true) return null;
-    if (data && data.success === false) return 'turnstile';
+    if (data && data.success === false) {
+      const codes = Array.isArray(data['error-codes']) ? data['error-codes'].map(String) : [];
+      console.log(`subscribe: turnstile error-codes=${codes.join(',') || 'none'}`);
+      // Drop ONLY when Cloudflare says the visitor's token is bad. Any other
+      // code (missing/invalid secret, bad request, internal error) is OUR
+      // config problem: fail open so real leads are never lost.
+      if (codes.length > 0 && codes.every((c) => BOT_CODES.has(c))) return 'turnstile';
+      return 'unverified';
+    }
     return 'unverified';
   } catch {
     return 'unverified';
