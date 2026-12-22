@@ -444,7 +444,7 @@ const schema = {
                   <input id="email" name="email" type="email" required autocomplete="email" />
                 </div>
                 <div class="field">
-                  <label for="phone">Telefon (soovitame: vastame kiiremini)</label>
+                  <label for="phone">Telefon, ainult kui soovite kõnet</label>
                   <input id="phone" name="phone" autocomplete="tel" />
                 </div>
                 <div class="field full">
@@ -885,7 +885,7 @@ const schema = {
       };
 
       // Page load time, sent to the server as a timing trap (see api/subscribe.js).
-      const formLoadedAt = Date.now();
+      let formLoadedAt = Date.now();
 
       document.querySelectorAll("[data-site-lead-form]").forEach((form) => {
         if (!(form instanceof HTMLFormElement)) return;
@@ -1167,7 +1167,9 @@ const schema = {
           // a person cannot fill the required fields within 3 s of page load, and waiting here would
           // let a scripted browser pass the timing trap. A form left open for days asks for a reload.
           if (Date.now() - formLoadedAt > 20 * 60 * 60 * 1000) {
-            if (note) note.textContent = "Leht on kaua lahti olnud. Palun laadige leht uuesti ja saatke päring uuesti.";
+            if (note) note.textContent = "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
+            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
+            formLoadedAt = Date.now() - 4000;
             return;
           }
           await ensureRikLookup();
@@ -1288,6 +1290,14 @@ const schema = {
             });
             const responseBody = await response.json().catch(() => null);
             (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
+            if (response.status === 400 && (responseBody as any)?.code === "form_stale") {
+              // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
+              if (note) note.textContent = (responseBody as any).message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
+              // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
+              formLoadedAt = Date.now() - 4000;
+              submitButton?.removeAttribute("disabled");
+              return;
+            }
             if (response.status === 429) {
               // The rate limiter working as designed, not a failure - do not
               // fall through to the mailto fallback below (that would tell

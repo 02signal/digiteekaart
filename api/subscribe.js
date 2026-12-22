@@ -107,6 +107,11 @@ export const MIN_FILL_MS = 3000;
 export const MAX_FILL_MS = 24 * 60 * 60 * 1000;
 const FUTURE_SKEW_MS = 5 * 60 * 1000; // tolerate visitor clock running ahead
 
+// Visible reply for a form that was open > 24 h (a real person can hit this): the page
+// shows the text, keeps what was typed and refreshes its timestamp, so a second press works.
+// A missing `form_ts` (no_ts) and a load time in the future stay silent drops, as before.
+export const FORM_STALE_MESSAGE = 'Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.';
+
 export function spamReason(body, now = Date.now()) {
   if (typeof body.website === 'string' ? body.website.trim() !== '' : body.website != null && body.website !== false) return 'honeypot';
   const ts = body.form_ts;
@@ -261,6 +266,11 @@ export default async function handler(req, res) {
   // GDPR erasure requests are exempt (fail-closed branch below, no form).
   if (body.kind !== 'account_delete' && body.kind !== 'erasure') {
     const reason = spamReason(body);
+    if (reason === 'stale' && body.form_ts <= Date.now()) {
+      console.log(`subscribe: rejected reason=stale_visible site=${sourceSite}`);
+      res.status(400).json({ code: 'form_stale', message: FORM_STALE_MESSAGE });
+      return;
+    }
     if (reason) {
       // Reason and site only - never email, name, phone or content.
       console.log(`subscribe: dropped reason=${reason} site=${sourceSite}`);
