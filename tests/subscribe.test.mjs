@@ -47,14 +47,40 @@ test('too fast: not forwarded, same reply', async () => {
   assert.match(logs[0], /reason=too_fast/);
 });
 
-test('stale (over 24 h) and far-future ts: not forwarded', async () => {
-  for (const ts of [Date.now() - 25 * 3600_000, Date.now() + 3600_000]) {
-    const res = await run({ ...base(), form_ts: ts });
+test('form open over 24 h: visible 400, not forwarded, no personal data in log', async () => {
+  const res = await run({ ...base(), email: 'secret.person@example.com', form_ts: Date.now() - 25 * 3600_000 });
+  assert.equal(calls.length, 0);
+  assert.equal(res.code, 400);
+  assert.deepEqual(res.body, {
+    code: 'form_stale',
+    message: 'Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.',
+  });
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /reason=stale_visible/);
+  assert.doesNotMatch(logs[0], /secret|example\.com/i);
+});
+
+test('form_ts in the future (visitor clock far ahead): still a silent drop', async () => {
+  const res = await run({ ...base(), form_ts: Date.now() + 3600_000 });
+  assert.deepEqual([res.code, res.body], [200, { ok: true }]);
+  assert.equal(calls.length, 0);
+  assert.match(logs[0], /reason=stale/);
+});
+
+test('second press after a stale reply works (fresh timestamp)', async () => {
+  const first = await run({ ...base(), form_ts: Date.now() - 25 * 3600_000 });
+  assert.equal(first.code, 400);
+  const second = await run({ ...base(), form_ts: Date.now() - 10_000 });
+  assert.deepEqual([second.code, second.body], [200, { ok: true }]);
+  assert.equal(calls.length, 1);
+});
+
+test('honeypot and under-3-seconds rules stay silent drops', async () => {
+  for (const b of [{ ...base(), website: 'x' }, { ...base(), form_ts: Date.now() - 500 }]) {
+    const res = await run(b);
     assert.deepEqual([res.code, res.body], [200, { ok: true }]);
   }
   assert.equal(calls.length, 0);
-  assert.equal(logs.length, 2);
-  assert.ok(logs.every((l) => /reason=stale/.test(l)));
 });
 
 test('missing or non-numeric form_ts: not forwarded', async () => {

@@ -340,7 +340,7 @@ const schema = {
           <div>
             <span class="kicker">Küsi pakkumist</span>
             <h2>Kirjeldage ühte tööd, mis käib praegu käsitsi.</h2>
-            <p>Vastame 2 tööpäeva jooksul ja pakume tasuta 30-minutilise kaardistuse aja.</p>
+            <p>Vastame ühe tööpäeva jooksul ja pakume tasuta 30-minutilise kaardistuse aja.</p>
             <p>Ametlikku toetuse otsust me ei anna. Selle teeb EIS.</p>
           </div>
           <div class="contact-card">
@@ -379,7 +379,7 @@ const schema = {
                   <input id="email" name="email" type="email" autocomplete="email" required placeholder="teie@ettevote.ee" />
                 </div>
                 <div class="field full">
-                  <label for="phone">Telefon</label>
+                  <label for="phone">Telefon, ainult kui soovite kõnet</label>
                   <input id="phone" name="phone" autocomplete="tel" maxlength="30" />
                 </div>
               </div>
@@ -428,7 +428,7 @@ const schema = {
 
     <script is:inline define:vars={{ emailHref }}>
       const form = document.querySelector("#lead-form");
-      const formLoadedAt = Date.now();
+      let formLoadedAt = Date.now();
       const statusEl = document.querySelector("#form-status");
       const FORM_NAME = form?.getAttribute("data-form-name") || "digiteekaart_liidestus_kindel_hind";
       const SOURCE_SITE = form?.getAttribute("data-source-site") || "funnel_digiteekaart";
@@ -521,6 +521,13 @@ const schema = {
           });
           const responseBody = await response.json().catch(() => null);
           window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
+          if (response.status === 400 && responseBody?.code === "form_stale") {
+            // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
+            statusEl.textContent = responseBody.message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
+            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
+            formLoadedAt = Date.now() - 4000;
+            return;
+          }
           if (response.status === 429) {
             statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
             return;
@@ -529,7 +536,7 @@ const schema = {
 
           track("lead_form_submit", { submit_mode: "amos" });
           form.reset();
-          statusEl.textContent = "Aitäh. Päring on käes. Vastame 2 tööpäeva jooksul.";
+          statusEl.textContent = "Aitäh. Päring on käes. Vastame ühe tööpäeva jooksul.";
         } catch {
           // No lead_form_submit here: mailto is only a fallback, not a confirmed submission.
           statusEl.textContent = "Automaatne saatmine ei õnnestunud. Avan e-kirja varuvariandi.";
