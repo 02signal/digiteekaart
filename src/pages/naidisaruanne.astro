@@ -1,4 +1,5 @@
 ---
+import SeoMeta from "../components/SeoMeta.astro";
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel } from "../data/supportPrograms";
@@ -39,15 +40,7 @@ const schema = {
       content="Klikitav näidisaruanne: kuidas Digiteekaart.ee hindab ettevõtte sobivust EIS digitaliseerimise teekaardi ja seotud toetuste jaoks."
     />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://digiteekaart.ee/naidisaruanne/" />
-    <meta property="og:title" content="Näidisaruanne: Ettevõtluskeskus OÜ digiteekaardi eelhinnang" />
-    <meta
-      property="og:description"
-      content="Lihtne näide, mida ettevõtte omanik saab pärast eelhindamist: sobivuse kontroll, riskid ja järgmine praktiline samm."
-    />
-    <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://digiteekaart.ee/naidisaruanne/" />
-    <meta property="og:image" content="https://digiteekaart.ee/naidisaruande-eelvaade.svg" />
+    <SeoMeta url="https://digiteekaart.ee/naidisaruanne/" type="article" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>

@@ -1,4 +1,5 @@
 ---
+import SeoMeta from "../components/SeoMeta.astro";
 import Analytics from "../components/Analytics.astro";
 import { roundLabel } from "../data/supportPrograms";
 import "../styles/global.css";
@@ -30,7 +31,7 @@ const schema = {
       content="Prinditav PDF vormi näidis, mida saab saata ettevõtte omanikule pärast digiteekaardi või RTE toetuse eelhindamist."
     />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://digiteekaart.ee/pdf-vorm/" />
+    <SeoMeta url="https://digiteekaart.ee/pdf-vorm/" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>

@@ -1,4 +1,5 @@
 ---
+import SeoMeta from "../components/SeoMeta.astro";
 import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
@@ -118,15 +119,7 @@ const schema = {
       content="Liidestus kahe süsteemi vahel kindla hinnaga. Tarkvara liidestamise toetus 2 000–5 000 € võib aidata otsustada. Küsi kirjalik pakkumine, otsustab EIS."
     />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href={pageUrl} />
-    <meta property="og:title" content="Liidestus kahe süsteemi vahel kindla hinnaga" />
-    <meta
-      property="og:description"
-      content="Üks käsitsi töö vähem. Riigi toetus võib katta 2 000–5 000 €, otsuse teeb EIS."
-    />
-    <meta property="og:type" content="article" />
-    <meta property="og:url" content={pageUrl} />
-    <meta property="og:image" content="https://digiteekaart.ee/hero-digiteekaart.png" />
+    <SeoMeta url={pageUrl} type="article" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>
