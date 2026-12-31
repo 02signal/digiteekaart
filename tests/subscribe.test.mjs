@@ -2,6 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 import handler, { spamReason } from '../api/subscribe.js';
 
 const realFetch = globalThis.fetch;
@@ -243,4 +244,60 @@ test('liidestuse vorm edastab kontaktinõusoleku ainult märgitud ruudu korral',
       assert.equal(sent.consent_purpose_secondary, undefined);
     }
   }
+});
+
+for (const [page, key, values, prefix, suffix] of [
+  ['index', 'message', { person: 'TEST', topic: 'Soovin teada, mis infot on vaja', consentContact: 'on' },
+    'Nimi: TEST · Teema: Soovin teada, mis infot on vaja · Sõnum: ', ''],
+  ['rte-tarkvara-liidestus', 'task', { role: 'R'.repeat(80), systems: 'S'.repeat(120), consent: 'on' },
+    `Liidestus kindla hinnaga · Roll: ${'R'.repeat(80)} · Süsteemid: ${'S'.repeat(120)} · Töö: `,
+    ' · Leht: rte-tarkvara-liidestus · Kampaania: katse'],
+]) test(page + ': 601 märki jääb vormi, parandatud 600 jõuab tervelt ühe korra edasi', async () => {
+  const source = readFileSync(new URL(`../src/pages/${page}.astro`, import.meta.url), 'utf8');
+  const script = source.match(/<script(?: is:inline define:vars=\{\{ emailHref \}\})?>([\s\S]*?)<\/script>/)[1];
+  const corrected = 'õ'.repeat(600 - prefix.length - suffix.length - 4) + 'LÕPP';
+  const fields = { company: 'TEST', email: 'test@example.invalid', ...values, [key]: corrected + '!' };
+  const button = {}, status = {}, posts = [];
+  let submit, resets = 0;
+  class Form {
+    dataset = {};
+    getAttribute() { return null; }
+    querySelector(q) { return q === 'button[type="submit"]' ? button : q === '[data-form-note]' ? status : null; }
+    querySelectorAll() { return []; }
+    reportValidity() { return true; }
+    reset() { resets++; }
+    addEventListener(type, fn) { if (type === 'submit') submit = fn; }
+  }
+  const form = new Form();
+  runInNewContext(page === 'index' ? ts.transpile(script, { target: ts.ScriptTarget.ES2022 }) : script, {
+    document: {
+      querySelector: q => q === '#lead-form' ? form : q === '#form-status' ? status : null,
+      querySelectorAll: q => q === '[data-site-lead-form]' ? [form] : [],
+    },
+    HTMLFormElement: Form, HTMLInputElement: class {}, HTMLElement: class {}, crypto: {},
+    window: { location: {}, digiteekaartGetAttribution: () => ({ utm_campaign: 'katse' }) },
+    emailHref: 'mailto:test@example.invalid',
+    Date: class extends Date { static now() { return Date.now() - 10_000; } },
+    FormData: class { get(k) { return fields[k] ?? null; } },
+    fetch: async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      posts.push({ url, body });
+      const res = await run(body);
+      return { ok: res.code === 200, status: res.code, json: async () => res.body };
+    },
+  });
+  const send = () => submit({ preventDefault() {} });
+  await send();
+  assert.match(status.textContent, /vähemalt 1 märgi võrra/);
+  assert.deepEqual([posts.length, calls.length, resets, button.disabled], [0, 0, 0, false]);
+  fields[key] = corrected;
+  await Promise.all([send(), send()]);
+  assert.deepEqual([posts.length, calls.length, resets], [1, 1, 1]);
+  assert.equal(posts[0].url, '/api/subscribe');
+  assert.equal(posts[0].body.consentContact, true);
+  const sent = JSON.parse(calls[0].init.body);
+  assert.equal(sent.interest_topic, 'digiteekaart');
+  assert.equal(sent.request_summary, prefix + corrected + suffix);
+  assert.equal(sent.consent_purpose, undefined);
+  assert.equal(sent.consent_purpose_secondary, undefined);
 });
