@@ -216,6 +216,7 @@ test('liidestuse vorm edastab kontaktinõusoleku ainult märgitud ruudu korral',
     const input = { company: 'TEST', email: 'test@example.invalid', consent: checked ? 'on' : null };
     const button = { disabled: true, setAttribute() {} };
     let submit, request;
+    let now = Date.now() - 10_000;
     const form = {
       getAttribute() { return null; }, querySelector() { return button; }, reset() {},
       addEventListener(type, fn) { if (type === 'submit') submit = fn; },
@@ -223,13 +224,14 @@ test('liidestuse vorm edastab kontaktinõusoleku ainult märgitud ruudu korral',
     runInNewContext(script, {
       document: { querySelector: (selector) => selector === '#lead-form' ? form : {} },
       window: { location: {} }, emailHref: 'mailto:test@example.invalid',
-      Date: { now: () => Date.now() - 10_000 },
+      Date: { now: () => now },
       FormData: class { get(key) { return input[key] ?? null; } },
       fetch: async (url, opts) => {
         request = { url, body: JSON.parse(opts.body) };
         return { ok: true, status: 200, json: async () => ({ ok: true }) };
       },
     });
+    now += 3000;
     await submit({ preventDefault() {} });
     assert.equal(request.url, '/api/subscribe');
     assert.equal(request.body.consentContact, checked);
@@ -252,12 +254,14 @@ for (const [page, key, values, prefix, suffix] of [
   ['rte-tarkvara-liidestus', 'task', { role: 'R'.repeat(80), systems: 'S'.repeat(120), consent: 'on' },
     `Liidestus kindla hinnaga · Roll: ${'R'.repeat(80)} · Süsteemid: ${'S'.repeat(120)} · Töö: `,
     ' · Leht: rte-tarkvara-liidestus · Kampaania: katse'],
-]) test(page + ': 601 märki jääb vormi, parandatud 600 jõuab tervelt ühe korra edasi', async () => {
+]) test(page + ': enne 3 s ei saada, 601 märki jääb vormi, parandatud 600 jõuab tervelt ühe korra edasi', async () => {
   const source = readFileSync(new URL(`../src/pages/${page}.astro`, import.meta.url), 'utf8');
   const script = source.match(/<script(?: is:inline define:vars=\{\{ emailHref \}\})?>([\s\S]*?)<\/script>/)[1];
   const corrected = 'õ'.repeat(600 - prefix.length - suffix.length - 4) + 'LÕPP';
-  const fields = { company: 'TEST', email: 'test@example.invalid', ...values, [key]: corrected + '!' };
-  const button = {}, status = {}, posts = [];
+  const fields = { company: 'TEST', email: 'test@example.invalid', ...values, [key]: corrected };
+  const button = {}, status = {}, posts = [], events = [];
+  const loadedAt = Date.now() - 10_000;
+  let now = loadedAt;
   let submit, resets = 0;
   class Form {
     dataset = {};
@@ -275,9 +279,9 @@ for (const [page, key, values, prefix, suffix] of [
       querySelectorAll: q => q === '[data-site-lead-form]' ? [form] : [],
     },
     HTMLFormElement: Form, HTMLInputElement: class {}, HTMLElement: class {}, crypto: {},
-    window: { location: {}, digiteekaartGetAttribution: () => ({ utm_campaign: 'katse' }) },
+    window: { location: {}, digiteekaartTrack: name => events.push(name), digiteekaartGetAttribution: () => ({ utm_campaign: 'katse' }) },
     emailHref: 'mailto:test@example.invalid',
-    Date: class extends Date { static now() { return Date.now() - 10_000; } },
+    Date: class extends Date { static now() { return now; } },
     FormData: class { get(k) { return fields[k] ?? null; } },
     fetch: async (url, opts) => {
       const body = JSON.parse(opts.body);
@@ -287,6 +291,15 @@ for (const [page, key, values, prefix, suffix] of [
     },
   });
   const send = () => submit({ preventDefault() {} });
+  for (const ms of [0, 2999]) {
+    now = loadedAt + ms;
+    await send();
+    assert.match(status.textContent, /saatmata.*vajutage uuesti/);
+    assert.deepEqual([posts.length, calls.length, resets, button.disabled], [0, 0, 0, false]);
+    assert.deepEqual(events.filter(e => e.startsWith('lead_form_submit')), []);
+  }
+  now = loadedAt + 3000;
+  fields[key] = corrected + '!';
   await send();
   assert.match(status.textContent, /vähemalt 1 märgi võrra/);
   assert.deepEqual([posts.length, calls.length, resets, button.disabled], [0, 0, 0, false]);
@@ -294,6 +307,8 @@ for (const [page, key, values, prefix, suffix] of [
   await Promise.all([send(), send()]);
   assert.deepEqual([posts.length, calls.length, resets], [1, 1, 1]);
   assert.equal(posts[0].url, '/api/subscribe');
+  assert.equal(posts[0].body.form_ts, loadedAt);
+  assert.deepEqual(events.filter(e => e.startsWith('lead_form_submit')), ['lead_form_submit_attempt', 'lead_form_submit']);
   assert.equal(posts[0].body.consentContact, true);
   const sent = JSON.parse(calls[0].init.body);
   assert.equal(sent.interest_topic, 'digiteekaart');

@@ -433,6 +433,7 @@ const schema = {
     <script is:inline define:vars={{ emailHref }}>
       const form = document.querySelector("#lead-form");
       let formLoadedAt = Date.now();
+      const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Küsi kindla hinnaga pakkumist“.";
       const statusEl = document.querySelector("#form-status");
       const FORM_NAME = form?.getAttribute("data-form-name") || "digiteekaart_liidestus_kindel_hind";
       const SOURCE_SITE = form?.getAttribute("data-source-site") || "funnel_digiteekaart";
@@ -508,6 +509,17 @@ const schema = {
           return;
         }
 
+        // Match MIN_FILL_MS in api/subscribe.js. Only a new click may send the inquiry.
+        const age = Date.now() - formLoadedAt;
+        if (age < 0 || age > 20 * 60 * 60 * 1000) {
+          formLoadedAt = Date.now();
+          statusEl.textContent = "Vorm aegus. " + waitMessage;
+          return;
+        }
+        if (age < 3000) {
+          statusEl.textContent = waitMessage;
+          return;
+        }
         track("lead_form_submit_attempt");
         statusEl.textContent = "Saadan...";
         submitButton.disabled = true;
@@ -532,10 +544,8 @@ const schema = {
           const responseBody = await response.json().catch(() => null);
           window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
           if (response.status === 400 && responseBody?.code === "form_stale") {
-            // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
-            statusEl.textContent = responseBody.message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-            formLoadedAt = Date.now() - 4000;
+            formLoadedAt = Date.now();
+            statusEl.textContent = "Vorm aegus. " + waitMessage;
             return;
           }
           if (response.status === 429) {

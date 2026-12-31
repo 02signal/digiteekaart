@@ -888,8 +888,9 @@ const schema = {
         return body.results || [];
       };
 
-      // Page load time, sent to the server as a timing trap (see api/subscribe.js).
+      // Timing starts on load and restarts only after expiry (see api/subscribe.js).
       let formLoadedAt = Date.now();
+      const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Saada eelhindamiseks“.";
 
       document.querySelectorAll("[data-site-lead-form]").forEach((form) => {
         if (!(form instanceof HTMLFormElement)) return;
@@ -1158,13 +1159,15 @@ const schema = {
           const note = currentForm.querySelector("[data-form-note]");
           let data = new FormData(currentForm);
           const honeypot = String(data.get("website") || "");
-          // Server drops anything sent < 3 s or > 24 h after load. No client-side wait on purpose:
-          // a person cannot fill the required fields within 3 s of page load, and waiting here would
-          // let a scripted browser pass the timing trap. A form left open for days asks for a reload.
-          if (Date.now() - formLoadedAt > 20 * 60 * 60 * 1000) {
-            if (note) note.textContent = "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-            formLoadedAt = Date.now() - 4000;
+          // Match MIN_FILL_MS in api/subscribe.js. Only a new click may send the inquiry.
+          const age = Date.now() - formLoadedAt;
+          if (age < 0 || age > 20 * 60 * 60 * 1000) {
+            formLoadedAt = Date.now();
+            if (note) note.textContent = "Vorm aegus. " + waitMessage;
+            return;
+          }
+          if (age < 3000) {
+            if (note) note.textContent = waitMessage;
             return;
           }
           await ensureRikLookup();
@@ -1290,10 +1293,8 @@ const schema = {
             const responseBody = await response.json().catch(() => null);
             (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
             if (response.status === 400 && (responseBody as any)?.code === "form_stale") {
-              // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
-              if (note) note.textContent = (responseBody as any).message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-              // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-              formLoadedAt = Date.now() - 4000;
+              formLoadedAt = Date.now();
+              if (note) note.textContent = "Vorm aegus. " + waitMessage;
               return;
             }
             if (response.status === 429) {
