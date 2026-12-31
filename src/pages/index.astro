@@ -476,7 +476,7 @@ const schema = {
               Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
             </p>
             <button class="btn btn-primary" type="submit" disabled>Saada eelhindamiseks</button>
-            <p class="form-note" data-form-note>Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
+            <p class="form-note" data-form-note aria-live="polite">Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
           </form>
         </div>
       </section>
@@ -1210,6 +1210,23 @@ const schema = {
             consentFundingUpdates: data.get("consentFundingUpdates") === "on",
             consentVersion: "2026-05-30"
           };
+          const summary = [
+            payload.person && `Nimi: ${payload.person.trim()}`,
+            payload.role && `Roll: ${payload.role.trim()}`,
+            payload.phone && `Telefon: ${payload.phone.trim()}`,
+            payload.topic && `Teema: ${payload.topic}`,
+            payload.fundingNeed && `Soov: ${payload.fundingNeed}`,
+            payload.companySize && `Suurus: ${payload.companySize}`,
+            payload.hasRoadmap && `Teekaart olemas: ${payload.hasRoadmap}`,
+            payload.recommendedProgram && `Soovitatud tee: ${payload.recommendedProgram}`,
+            payload.possibleSupport && `Võimalik toetus: ${payload.possibleSupport}`,
+            payload.message && `Sõnum: ${payload.message}`,
+          ].filter(Boolean).join(" · ");
+          if (summary.length > 600) {
+            if (note) note.textContent = `Palun lühendage teksti vähemalt ${summary.length - 600} märgi võrra või saatke pikem kiri aadressile info@02signal.ai. Teie andmed on vormis alles.`;
+            return;
+          }
+
           const fallbackText = [
             `Ettevõte: ${payload.company}`,
             `Registrikood: ${payload.registryCode || "-"}`,
@@ -1261,19 +1278,7 @@ const schema = {
                 email: payload.email,
                 topic: "digiteekaart",
                 company_name: payload.company || payload.rikCompanyName || "",
-                request_summary: [
-                  // Kontaktiread esimesena, et 600 märgi lõikamine neid ei lõikaks.
-                  payload.person && `Nimi: ${payload.person.trim().slice(0, 80)}`,
-                  payload.role && `Roll: ${payload.role.trim().slice(0, 80)}`,
-                  payload.phone && `Telefon: ${payload.phone.trim().slice(0, 30)}`,
-                  payload.topic && `Teema: ${payload.topic}`,
-                  payload.fundingNeed && `Soov: ${payload.fundingNeed}`,
-                  payload.companySize && `Suurus: ${payload.companySize}`,
-                  payload.hasRoadmap && `Teekaart olemas: ${payload.hasRoadmap}`,
-                  payload.recommendedProgram && `Soovitatud tee: ${payload.recommendedProgram}`,
-                  payload.possibleSupport && `Võimalik toetus: ${payload.possibleSupport}`,
-                  payload.message && `Sõnum: ${payload.message}`,
-                ].filter(Boolean).join(" · ").slice(0, 600),
+                request_summary: summary,
                 consentContact: payload.consentContact,
                 consentFundingUpdates: payload.consentFundingUpdates,
                 source_site: "funnel_digiteekaart",
@@ -1302,7 +1307,7 @@ const schema = {
             if (response.ok && responseBody && (responseBody as any).ok) {
               currentForm.reset();
               setRikStatus(currentForm, "idle");
-              if (note) note.textContent = "Aitäh. Päring on salvestatud ja jõudis meieni. Võtame ühendust ühe tööpäeva jooksul.";
+              if (note) note.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
               (window as any).digiteekaartTrack?.("lead_form_submit", {
                 form_name: "digiteekaart_eelhindamine",
                 status: "saved",

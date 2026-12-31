@@ -1,5 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import handler, { spamReason } from '../api/subscribe.js';
 
 const realFetch = globalThis.fetch;
@@ -204,3 +206,41 @@ test('turnstile: honeypot is checked first (no siteverify call)', () => withSecr
   assert.equal(calls.length, 0);
   assert.match(logs[0], /reason=honeypot/);
 }));
+
+test('liidestuse vorm edastab kontaktinõusoleku ainult märgitud ruudu korral', async () => {
+  const page = readFileSync(new URL('../src/pages/rte-tarkvara-liidestus.astro', import.meta.url), 'utf8');
+  assert.match(page, /<input[^>]*type="checkbox"[^>]*name="consent"[^>]*required/);
+  const script = page.match(/<script is:inline define:vars=\{\{ emailHref \}\}>([\s\S]*?)<\/script>/)[1];
+  for (const checked of [true, false]) {
+    const input = { company: 'TEST', email: 'test@example.invalid', consent: checked ? 'on' : null };
+    const button = { disabled: true, setAttribute() {} };
+    let submit, request;
+    const form = {
+      getAttribute() { return null; }, querySelector() { return button; }, reset() {},
+      addEventListener(type, fn) { if (type === 'submit') submit = fn; },
+    };
+    runInNewContext(script, {
+      document: { querySelector: (selector) => selector === '#lead-form' ? form : {} },
+      window: { location: {} }, emailHref: 'mailto:test@example.invalid',
+      Date: { now: () => Date.now() - 10_000 },
+      FormData: class { get(key) { return input[key] ?? null; } },
+      fetch: async (url, opts) => {
+        request = { url, body: JSON.parse(opts.body) };
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      },
+    });
+    await submit({ preventDefault() {} });
+    assert.equal(request.url, '/api/subscribe');
+    assert.equal(request.body.consentContact, checked);
+    const before = calls.length;
+    const res = await run(request.body);
+    assert.equal(res.code, checked ? 200 : 400);
+    assert.equal(calls.length - before, checked ? 1 : 0);
+    if (checked) {
+      const sent = JSON.parse(calls.at(-1).init.body);
+      assert.equal(sent.kind, 'b2b_inquiry');
+      assert.equal(sent.consent_purpose, undefined);
+      assert.equal(sent.consent_purpose_secondary, undefined);
+    }
+  }
+});
