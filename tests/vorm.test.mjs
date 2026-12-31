@@ -30,3 +30,22 @@ test('stale form: client shows server text, keeps data, refreshes timestamp', ()
     for (const line of resets) assert.match(line, /Date\.now\(\) - 4000;/, page);
   }
 });
+
+for (const page of FORM_PAGES) {
+  test(page + ': keep contact fields out of URLs before JavaScript handles submission', () => {
+    const src = read(page);
+    const form = src.match(/<form\b[^>]*data-site-lead-form[\s\S]*?<\/form>/)?.[0];
+    assert.ok(form, 'the public contact form must exist');
+    assert.match(form, /^<form\b[^>]*\bmethod="post"/i);
+    assert.doesNotMatch(form, /\bformmethod\s*=/i);
+    assert.match(form, /<button\b[^>]*type="submit"[^>]*\bdisabled\b[^>]*>/);
+    assert.match(form, /data-form-email-option>\s*[^<]*<a href=\{emailHref\}/);
+    assert.match(src, /const emailHref = "mailto:info@02signal\.ai\?subject=/);
+
+    const handler = src.indexOf('addEventListener("submit"');
+    const activate = src.lastIndexOf('submitButton.disabled = false');
+    const hideLink = src.indexOf('querySelector("[data-form-email-option]")');
+    assert.ok(handler > 0 && handler < activate && activate < hideLink);
+    assert.match(src.slice(handler, activate), /event\.preventDefault\(\);[\s\S]*submitButton\.disabled/);
+  });
+}

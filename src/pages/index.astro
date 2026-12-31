@@ -293,6 +293,7 @@ const schema = {
           </div>
 
           <form
+            method="post"
             class="lead-form"
             data-site-lead-form
             data-source-site="digiteekaart.ee"
@@ -471,7 +472,10 @@ const schema = {
               <span>Soovin saada e-mailiga infot avanevate toetuste ja uute rahastusvõimaluste kohta.</span>
             </label>
 
-            <button class="btn btn-primary" type="submit">Saada eelhindamiseks</button>
+            <p class="form-note" data-form-email-option>
+              Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
+            </p>
+            <button class="btn btn-primary" type="submit" disabled>Saada eelhindamiseks</button>
             <p class="form-note" data-form-note>Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
           </form>
         </div>
@@ -1150,17 +1154,8 @@ const schema = {
           payload.assessmentSummary ? `Esialgne vastus: ${payload.assessmentSummary}` : null
         ].filter((v): v is string => Boolean(v));
 
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const currentForm = event.currentTarget;
-          if (!(currentForm instanceof HTMLFormElement)) return;
-          if (!currentForm.checkValidity()) {
-            currentForm.reportValidity();
-            return;
-          }
-
+        const sendAssessment = async (currentForm: HTMLFormElement) => {
           const note = currentForm.querySelector("[data-form-note]");
-          const submitButton = currentForm.querySelector("button[type='submit']");
           let data = new FormData(currentForm);
           const honeypot = String(data.get("website") || "");
           // Server drops anything sent < 3 s or > 24 h after load. No client-side wait on purpose:
@@ -1250,7 +1245,6 @@ const schema = {
           ].join("\n");
           const fallbackHref = `mailto:info@02signal.ai?subject=${encodeURIComponent(currentForm.dataset.mailSubject || "Digiteekaart.ee päring")}&body=${encodeURIComponent(fallbackText)}`;
 
-          submitButton?.setAttribute("disabled", "true");
           if (note) note.textContent = "Saadan andmed turvaliselt...";
           (window as any).digiteekaartTrack?.("lead_form_submit_attempt", {
             form_name: "digiteekaart_eelhindamine",
@@ -1295,7 +1289,6 @@ const schema = {
               if (note) note.textContent = (responseBody as any).message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
               // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
               formLoadedAt = Date.now() - 4000;
-              submitButton?.removeAttribute("disabled");
               return;
             }
             if (response.status === 429) {
@@ -1304,7 +1297,6 @@ const schema = {
               // the visitor "automatic sending failed" and ask them to email
               // instead, when actually retrying shortly would succeed).
               if (note) note.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
-              submitButton?.removeAttribute("disabled");
               return;
             }
             if (response.ok && responseBody && (responseBody as any).ok) {
@@ -1316,7 +1308,6 @@ const schema = {
                 status: "saved",
                 source_site: payload.sourceSite
               });
-              submitButton?.removeAttribute("disabled");
               return;
             }
           } catch {
@@ -1331,8 +1322,23 @@ const schema = {
           // lead_form_submit_attempt (fired above) already marks that the
           // visitor tried; the funnel reads the attempt/submit gap as
           // "endpoint failed, visitor fell back to mailto".
-          submitButton?.removeAttribute("disabled");
+        };
+
+        const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (!submitButton) return;
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (submitButton.disabled || !form.reportValidity()) return;
+          // Lock before the registry lookup as well as the final request.
+          submitButton.disabled = true;
+          try {
+            await sendAssessment(form);
+          } finally {
+            submitButton.disabled = false;
+          }
         });
+        submitButton.disabled = false;
+        form.querySelector("[data-form-email-option]")?.setAttribute("hidden", "");
       });
     </script>
   </body>
