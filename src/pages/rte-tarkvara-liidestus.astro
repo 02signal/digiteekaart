@@ -1,4 +1,5 @@
 ---
+import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
@@ -430,9 +431,9 @@ const schema = {
 
     <Footer label="liidestus kindla hinnaga" />
 
+    <InquiryTiming />
     <script is:inline define:vars={{ emailHref }}>
       const form = document.querySelector("#lead-form");
-      let formLoadedAt = Date.now();
       const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Küsi kindla hinnaga pakkumist“.";
       const statusEl = document.querySelector("#form-status");
       const FORM_NAME = form?.getAttribute("data-form-name") || "digiteekaart_liidestus_kindel_hind";
@@ -485,6 +486,15 @@ const schema = {
       };
 
       const submitButton = form?.querySelector('button[type="submit"]');
+      const timing = form && window.createInquiryTiming({
+        form, button: submitButton, status: statusEl, waitMessage,
+        answers: () => {
+          const values = new FormData(form);
+          return ["company", "regcode", "systems", "task", "role", "email", "phone"].map(k =>
+            k === "email" ? String(values.get(k) || "").toLowerCase() : values.get(k));
+        },
+        problem: reason => track("lead_form_error", { reason })
+      });
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!submitButton || submitButton.disabled) return;
@@ -509,22 +519,12 @@ const schema = {
           return;
         }
 
-        // Match MIN_FILL_MS in api/subscribe.js. Only a new click may send the inquiry.
-        const age = Date.now() - formLoadedAt;
-        if (age < 0 || age > 20 * 60 * 60 * 1000) {
-          formLoadedAt = Date.now();
-          statusEl.textContent = "Vorm aegus. " + waitMessage;
-          return;
-        }
-        if (age < 3000) {
-          statusEl.textContent = waitMessage;
-          return;
-        }
-        track("lead_form_submit_attempt");
-        statusEl.textContent = "Saadan...";
-        submitButton.disabled = true;
-
+        if (!timing.begin()) return;
         try {
+          const request = timing.snapshot();
+          if (!request) return;
+          track("lead_form_submit_attempt");
+          statusEl.textContent = "Saadan...";
           const response = await fetch("/api/subscribe", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -537,17 +537,13 @@ const schema = {
               request_summary: summary,
               source_site: SOURCE_SITE,
               website: String(formData.get("website") || ""),
-              form_ts: formLoadedAt,
+              form_ts: request.start,
               cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
             })
           });
           const responseBody = await response.json().catch(() => null);
           window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
-          if (response.status === 400 && responseBody?.code === "form_stale") {
-            formLoadedAt = Date.now();
-            statusEl.textContent = "Vorm aegus. " + waitMessage;
-            return;
-          }
+          if (!timing.check(response, responseBody, request)) return;
           if (response.status === 429) {
             statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
             return;
@@ -562,7 +558,7 @@ const schema = {
           statusEl.textContent = "Automaatne saatmine ei õnnestunud. Avan e-kirja varuvariandi.";
           mailFallback(data);
         } finally {
-          submitButton.disabled = false;
+          timing.finish();
         }
       });
       if (submitButton) {

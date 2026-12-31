@@ -1,0 +1,103 @@
+<script is:inline>
+  // Form state is local to this page. Never send answers to analytics or browser storage.
+  window.createInquiryTiming = ({ form, button, status, waitMessage, answers, problem }) => {
+    const minMs = 3000;
+    const maxMs = 24 * 60 * 60 * 1000;
+    let formLoadedAt = Date.now();
+    let serverStart = null;
+    let retryTick = null;
+    let sending = false;
+    const held = new Set();
+    const uncertain = "Saatmist ei saanud kinnitada. Andmed on alles. Sama päringu saatmine on peatatud, et vältida topeltkirja. Kui te ühe tööpäeva jooksul vastust ei saa, kirjutage info@02signal.ai.";
+    // The form supplies only meaningful fields, never checkboxes or tracking codes.
+    const key = () => JSON.stringify(answers().map(value => String(value ?? "").replace(/\s+/g, "")));
+    const elapsed = () => retryTick === null ? Date.now() - formLoadedAt : window.performance.now() - retryTick;
+    const restart = (sample = null) => {
+      formLoadedAt = Date.now();
+      serverStart = sample;
+      retryTick = sample !== null && typeof window.performance?.now === "function" ? window.performance.now() : null;
+    };
+    const explain = text => {
+      if (!status) return;
+      status.textContent = text;
+      const box = status.getBoundingClientRect?.();
+      if (box && (box.top < 0 || box.bottom > window.innerHeight)) {
+        status.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+    };
+    const wait = (expired) => {
+      const text = (expired ? "Vorm aegus. " : "") + waitMessage;
+      explain(text);
+      const started = formLoadedAt;
+      window.setTimeout?.(() => {
+        if (formLoadedAt === started && status?.textContent === text && elapsed() >= minMs) {
+          status.textContent = "Võite nüüd päringu saata. Vajutage uuesti saatmisnuppu.";
+        }
+      }, Math.max(0, minMs - elapsed()));
+    };
+    const sync = () => {
+      if (sending || !button || !held.size) return;
+      button.disabled = held.has(key());
+      if (status && button.disabled) status.textContent = uncertain;
+      else if (status?.textContent === uncertain) status.textContent = "";
+    };
+    form.addEventListener("input", sync);
+    form.addEventListener("change", sync);
+    return {
+      sync,
+      begin() {
+        if (sending || !button || button.disabled) return false;
+        sync();
+        if (button.disabled) return false;
+        const age = elapsed();
+        if (age < 0 || age > 20 * 60 * 60 * 1000) {
+          restart();
+          wait(true);
+          return false;
+        }
+        if (age < minMs) {
+          wait(false);
+          return false;
+        }
+        sending = true;
+        button.disabled = true;
+        return true;
+      },
+      // Take the final snapshot after any asynchronous pre-checks.
+      snapshot() {
+        const inquiry = key();
+        return held.has(inquiry) ? null : { inquiry, start: serverStart ?? formLoadedAt };
+      },
+      check(response, body, request) {
+        const stamp = response.headers?.get?.("x-form-time");
+        const sample = /^[1-9]\d{12}$/.test(stamp || "") ? Number(stamp) : null;
+        if (response.status === 400 && body?.code === "form_stale") {
+          restart(sample);
+          wait(true);
+          problem("stale");
+          return false;
+        }
+        if (!response.ok || !body?.ok) return true; // Keep existing error handling.
+        if (sample === null || sample - request.start > maxMs) {
+          held.add(request.inquiry);
+          explain(uncertain);
+          problem("time_unknown");
+          return false;
+        }
+        if (sample - request.start < minMs) {
+          restart(sample);
+          wait(false);
+          problem("time_retry");
+          return false;
+        }
+        restart(sample);
+        return true;
+      },
+      finish() {
+        sending = false;
+        button.disabled = false;
+        sync();
+      }
+    };
+  };
+</script>

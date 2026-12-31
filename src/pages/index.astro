@@ -1,4 +1,5 @@
 ---
+import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
@@ -506,6 +507,7 @@ const schema = {
     </main>
 
     <Footer />
+    <InquiryTiming />
     <script>
       type SupportProgram = {
         id: string;
@@ -888,8 +890,6 @@ const schema = {
         return body.results || [];
       };
 
-      // Timing starts on load and restarts only after expiry (see api/subscribe.js).
-      let formLoadedAt = Date.now();
       const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Saada eelhindamiseks“.";
 
       document.querySelectorAll("[data-site-lead-form]").forEach((form) => {
@@ -1159,19 +1159,10 @@ const schema = {
           const note = currentForm.querySelector("[data-form-note]");
           let data = new FormData(currentForm);
           const honeypot = String(data.get("website") || "");
-          // Match MIN_FILL_MS in api/subscribe.js. Only a new click may send the inquiry.
-          const age = Date.now() - formLoadedAt;
-          if (age < 0 || age > 20 * 60 * 60 * 1000) {
-            formLoadedAt = Date.now();
-            if (note) note.textContent = "Vorm aegus. " + waitMessage;
-            return;
-          }
-          if (age < 3000) {
-            if (note) note.textContent = waitMessage;
-            return;
-          }
           await ensureRikLookup();
           data = new FormData(currentForm);
+          const request = timing.snapshot();
+          if (!request) return;
 
           const attribution = (window as any).digiteekaartGetAttribution?.() || {};
           const lastCta = (window as any).digiteekaartGetLastCta?.() || {};
@@ -1286,17 +1277,13 @@ const schema = {
                 consentFundingUpdates: payload.consentFundingUpdates,
                 source_site: "funnel_digiteekaart",
                 website: honeypot,
-                form_ts: formLoadedAt,
+                form_ts: request.start,
                 cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
               })
             });
             const responseBody = await response.json().catch(() => null);
             (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
-            if (response.status === 400 && (responseBody as any)?.code === "form_stale") {
-              formLoadedAt = Date.now();
-              if (note) note.textContent = "Vorm aegus. " + waitMessage;
-              return;
-            }
+            if (!timing.check(response, responseBody, request)) return;
             if (response.status === 429) {
               // The rate limiter working as designed, not a failure - do not
               // fall through to the mailto fallback below (that would tell
@@ -1332,15 +1319,27 @@ const schema = {
 
         const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
         if (!submitButton) return;
+        const timing = (window as any).createInquiryTiming({
+          form, button: submitButton, status: form.querySelector("[data-form-note]"), waitMessage,
+          answers: () => {
+            const data = new FormData(form);
+            return ["company", "registryCode", "person", "role", "email", "phone", "companySize", "topic",
+              "revenueYear1", "revenueYear2", "deMinimisUsed", "hasRoadmap", "fundingNeed", "message"].map(k =>
+              k === "email" ? String(data.get(k) || "").toLowerCase() : data.get(k));
+          },
+          problem: (reason: string) => (window as any).digiteekaartTrack?.("lead_form_error", {
+            form_name: "digiteekaart_eelhindamine", source_site: form.dataset.sourceSite, reason
+          })
+        });
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           if (submitButton.disabled || !form.reportValidity()) return;
           // Lock before the registry lookup as well as the final request.
-          submitButton.disabled = true;
+          if (!timing.begin()) return;
           try {
             await sendAssessment(form);
           } finally {
-            submitButton.disabled = false;
+            timing.finish();
           }
         });
         submitButton.disabled = false;

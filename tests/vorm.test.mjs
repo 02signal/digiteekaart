@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+const timing = readFileSync(new URL('../src/components/InquiryTiming.astro', import.meta.url), 'utf8')
+  .split('<script is:inline>')[1].split('</script>')[0];
 
 const read = (page) => readFileSync(new URL(`../src/pages/${page}.astro`, import.meta.url), 'utf8');
 const FORM_PAGES = ["index", "rte-tarkvara-liidestus"];
@@ -21,11 +23,13 @@ test('phone field: optional, one fixed label, no nudging text', () => {
 test('algusaja määrab ainult tegelik kellaaeg', () => {
   for (const page of FORM_PAGES) {
     const src = read(page);
-    assert.match(src, /let formLoadedAt = Date\.now\(\);/, page);
-    const resets = src.match(/^\s+formLoadedAt = .*$/gm) ?? [];
+    assert.match(src, /<InquiryTiming \/>/, page);
+    assert.match(timing, /let formLoadedAt = Date\.now\(\);/, page);
+    const resets = timing.match(/^\s+formLoadedAt = .*$/gm) ?? [];
     assert.ok(resets.length > 0, page);
     for (const line of resets) assert.equal(line.trim(), 'formLoadedAt = Date.now();', page);
-    assert.match(src, /form_ts: formLoadedAt,/, page);
+    assert.match(timing, /start: serverStart \?\? formLoadedAt/, page);
+    assert.match(src, /form_ts: request\.start,/, page);
   }
 });
 
@@ -42,7 +46,7 @@ for (const page of FORM_PAGES) {
         now += 80; // The new interval starts when the expiry response arrives.
         return { status: 400, ok: false, json: async () => ({ code: 'form_stale', message: 'Old instruction' }) };
       }
-      return { status: 200, ok: true, json: async () => ({ ok: true }) };
+      return { status: 200, ok: true, headers: new Headers({'x-form-time':String(now)}), json: async () => ({ ok: true }) };
     };
     const script = read(page).match(/<script(?: is:inline define:vars=\{\{ emailHref \}\})?>([\s\S]*?)<\/script>/)[1];
     const fields = { company: 'TEST', person: 'TEST', email: 'test@example.invalid', consent: 'on', consentContact: 'on' };
@@ -56,7 +60,7 @@ for (const page of FORM_PAGES) {
       addEventListener(type, fn) { if (type === 'submit') submit = fn; }
     }
     const form = new Form();
-    runInNewContext(page === 'index' ? ts.transpile(script, { target: ts.ScriptTarget.ES2022 }) : script, {
+    runInNewContext(timing + (page === 'index' ? ts.transpile(script, { target: ts.ScriptTarget.ES2022 }) : script), {
       document: {
         querySelector: q => q === '#lead-form' ? form : q === '#form-status' ? status : null,
         querySelectorAll: q => q === '[data-site-lead-form]' ? [form] : [],
