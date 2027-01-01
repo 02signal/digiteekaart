@@ -1,4 +1,5 @@
 ---
+import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
@@ -345,6 +346,7 @@ const schema = {
           </div>
           <div class="contact-card">
             <form
+              method="post"
               id="lead-form"
               class="lead-form"
               data-site-lead-form
@@ -387,11 +389,17 @@ const schema = {
                 <input type="checkbox" name="consent" required />
                 <span>
                   Nõustun, et Ettevõtluskeskus OÜ kasutab neid andmeid minu päringule vastamiseks ja minuga ühenduse võtmiseks.
-                  <a href="/privaatsus/">Privaatsus</a>
+                  <a href="/privaatsus/" target="_blank" rel="noopener noreferrer">Privaatsus (avaneb uuel vahelehel)</a>
                 </span>
               </label>
-              <button class="btn btn-primary" type="submit">Küsi kindla hinnaga pakkumist</button>
-              <p class="form-note">Kui saatmine ei õnnestu, avaneb e-kirja varuvariant.</p>
+              <p class="form-note" data-form-email-option>
+                Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
+              </p>
+              <button class="btn btn-primary" type="submit" disabled>Küsi kindla hinnaga pakkumist</button>
+              <div data-check-receipt hidden>
+                <p class="form-note"><a href="mailto:info@02signal.ai?subject=Digiteekaart.ee%20-%20liidestus%20-%20kas%20p%C3%A4ring%20j%C3%B5udis%20kohale%3F" data-track-event="email_click" data-track-label="check_receipt">Küsi kättesaamise kohta</a> · info@02signal.ai</p>
+                <button type="button" class="btn" data-different-inquiry hidden>Mul on uus küsimus</button>
+              </div>
               <p class="form-note" id="form-status" aria-live="polite"></p>
             </form>
             <p>
@@ -426,9 +434,10 @@ const schema = {
 
     <Footer label="liidestus kindla hinnaga" />
 
+    <InquiryTiming />
     <script is:inline define:vars={{ emailHref }}>
       const form = document.querySelector("#lead-form");
-      let formLoadedAt = Date.now();
+      const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Küsi kindla hinnaga pakkumist“.";
       const statusEl = document.querySelector("#form-status");
       const FORM_NAME = form?.getAttribute("data-form-name") || "digiteekaart_liidestus_kindel_hind";
       const SOURCE_SITE = form?.getAttribute("data-source-site") || "funnel_digiteekaart";
@@ -442,49 +451,44 @@ const schema = {
 
       // utm_campaign goes into the request text only as a short, plain token
       // (no personal data; letters, digits, dash, underscore, dot).
-      const campaignTag = () => {
+      const campaignDetails = () => {
         const attribution = typeof window.digiteekaartGetAttribution === "function" ? window.digiteekaartGetAttribution() : {};
-        return String(attribution.utm_campaign || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+        return {
+          linked: attribution.utm_medium === "ristviide",
+          campaign: String(attribution.utm_campaign || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60)
+        };
       };
 
       const buildSummary = (data) => {
-        const tail = [`Leht: ${PAGE_TAG}`, campaignTag() && `Kampaania: ${campaignTag()}`]
-          .filter(Boolean)
-          .join(" · ");
-        const head = [
+        const { linked, campaign } = campaignDetails();
+        const content = [
           "Liidestus kindla hinnaga",
           data.phone && `Telefon: ${data.phone}`,
           data.regcode && `Registrikood: ${data.regcode}`,
           `Roll: ${data.role}`,
           `Süsteemid: ${data.systems}`,
-          `Töö: ${data.task}`
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        // The tail is short and must survive the 600-character cap.
-        return `${head.slice(0, 600 - tail.length - 3)} · ${tail}`;
+          `Töö: ${data.task}`,
+          `Leht: ${PAGE_TAG}`
+        ].filter(Boolean).join(" · ");
+        // Preserve the question and its source page before an optional referral tag.
+        const full = campaign ? content + " · Kampaania: " + campaign : content;
+        return linked && full.length > 600 ? content : full;
       };
 
-      const mailFallback = (data) => {
-        const body = encodeURIComponent(
-          [
-            "Liidestus kindla hinnaga: pakkumise päring",
-            "",
-            `Ettevõte: ${data.company}`,
-            `Registrikood: ${data.regcode || "-"}`,
-            `Süsteemid: ${data.systems}`,
-            `Töö: ${data.task}`,
-            `Roll: ${data.role}`,
-            `E-post: ${data.email}`,
-            `Telefon: ${data.phone || "-"}`,
-            `Leht: ${PAGE_TAG}`
-          ].join("\n")
-        );
-        window.location.href = `${emailHref}&body=${body}`;
-      };
 
+      const submitButton = form?.querySelector('button[type="submit"]');
+      const timing = form && window.createInquiryTiming({
+        form, button: submitButton, status: statusEl, waitMessage,
+        answers: () => {
+          const values = new FormData(form);
+          return ["company", "regcode", "systems", "task", "role", "email", "phone"].map(k =>
+            k === "email" ? String(values.get(k) || "").toLowerCase() : values.get(k));
+        },
+        problem: reason => track("lead_form_error", { reason })
+      });
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (!submitButton || submitButton.disabled) return;
         const formData = new FormData(form);
         // Hidden honeypot field: a filled value means a bot, drop silently.
         if (formData.get("website")) return;
@@ -500,49 +504,47 @@ const schema = {
           phone: get("phone")
         };
 
-        track("lead_form_submit_attempt");
-        statusEl.textContent = "Saadan...";
+        const summary = buildSummary(data);
+        if (summary.length > 600) {
+          statusEl.textContent = `Palun lühendage teksti vähemalt ${summary.length - 600} märgi võrra või saatke pikem kiri aadressile info@02signal.ai. Teie andmed on vormis alles.`;
+          return;
+        }
 
+        if (!timing.begin()) return;
+        const request = timing.snapshot();
         try {
-          const response = await fetch("/api/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind: "b2b_inquiry",
-              email: data.email,
-              topic: "digiteekaart",
-              company_name: data.company,
-              request_summary: buildSummary(data),
-              source_site: SOURCE_SITE,
-              website: String(formData.get("website") || ""),
-              form_ts: formLoadedAt,
-              cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
-            })
+          if (!request) return;
+          track("lead_form_submit_attempt");
+          statusEl.textContent = "Saadan...";
+          const response = await timing.send({
+            kind: "b2b_inquiry",
+            email: data.email,
+            topic: "digiteekaart",
+            company_name: data.company,
+            consentContact: formData.get("consent") === "on",
+            request_summary: summary,
+            source_site: SOURCE_SITE,
+            website: String(formData.get("website") || ""),
+            form_ts: request.start,
+            cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
           });
           const responseBody = await response.json().catch(() => null);
-          window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
-          if (response.status === 400 && responseBody?.code === "form_stale") {
-            // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
-            statusEl.textContent = responseBody.message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-            formLoadedAt = Date.now() - 4000;
-            return;
-          }
-          if (response.status === 429) {
-            statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
-            return;
-          }
-          if (!response.ok || !responseBody?.ok) throw new Error(`capture failed: ${response.status}`);
-
-          track("lead_form_submit", { submit_mode: "amos" });
-          form.reset();
-          statusEl.textContent = "Aitäh. Päring on käes. Vastame ühe tööpäeva jooksul.";
+          try { window.turnstile?.reset(); } catch { /* A widget error cannot undo a receipt. */ }
+          if (!timing.check(response, responseBody, request)) return;
+          timing.sent(request, "Vastame ühe tööpäeva jooksul ja pakume tasuta 30-minutilise kaardistuse aja.");
         } catch {
-          // No lead_form_submit here: mailto is only a fallback, not a confirmed submission.
-          statusEl.textContent = "Automaatne saatmine ei õnnestunud. Avan e-kirja varuvariandi.";
-          mailFallback(data);
+          if (request) timing.hold(request);
+          return;
+        } finally {
+          timing.finish();
         }
+        track("lead_form_submit", { submit_mode: "amos" });
       });
+      if (submitButton) {
+        submitButton.disabled = false;
+        form.querySelector("[data-form-email-option]")?.setAttribute("hidden", "");
+        timing.sync();
+      }
     </script>
   </body>
 </html>

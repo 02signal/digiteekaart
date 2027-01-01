@@ -1,4 +1,5 @@
 ---
+import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
 import Footer from "../components/Footer.astro";
@@ -293,6 +294,7 @@ const schema = {
           </div>
 
           <form
+            method="post"
             class="lead-form"
             data-site-lead-form
             data-source-site="digiteekaart.ee"
@@ -382,6 +384,7 @@ const schema = {
                 <div class="field">
                   <label for="hasRoadmap">Kas ajakohane digiteekaart on olemas?</label>
                   <select id="hasRoadmap" name="hasRoadmap" data-assessment-input>
+                    <option value="">Jätan vahele</option>
                     <option value="unknown">Ei tea / ei ole kindel</option>
                     <option value="yes">Jah</option>
                     <option value="no">Ei</option>
@@ -390,6 +393,7 @@ const schema = {
                 <div class="field full">
                   <label for="fundingNeed">Mida soovite kõige rohkem teada?</label>
                   <select id="fundingNeed" name="fundingNeed" data-assessment-input>
+                    <option value="">Jätan vahele</option>
                     <option value="unknown">Ma ei tea veel, millest alustada</option>
                     <option value="software">Mul on selge väike tarkvara või liidestuse töö</option>
                     <option value="roadmap">Meil on mitu ideed ja vaja on järjekorda</option>
@@ -450,10 +454,12 @@ const schema = {
                 <div class="field full">
                   <label for="topic">Mis teid praegu huvitab? *</label>
                   <select id="topic" name="topic" required>
+                    <option value="">Valige oma küsimus</option>
                     <option>Kas EIS digiteekaardi toetus sobib?</option>
                     <option>Soovin teekaardi koostamise pakkumist</option>
                     <option>Soovin teada, mis infot on vaja</option>
                     <option>Soovin rääkida toetustest ja rahastusest</option>
+                    <option>Mul on muu küsimus</option>
                   </select>
                 </div>
               </div>
@@ -463,7 +469,7 @@ const schema = {
               <input type="checkbox" name="consentContact" required />
               <span>
                 Nõustun, et Ettevõtluskeskus OÜ kasutab minu andmeid eelhindamiseks ja ühenduse võtmiseks.
-                <a href="/privaatsus/">Privaatsus</a>
+                <a href="/privaatsus/" target="_blank" rel="noopener noreferrer">Privaatsus (avaneb uuel vahelehel)</a>
               </span>
             </label>
             <label class="checkbox">
@@ -471,8 +477,15 @@ const schema = {
               <span>Soovin saada e-mailiga infot avanevate toetuste ja uute rahastusvõimaluste kohta.</span>
             </label>
 
-            <button class="btn btn-primary" type="submit">Saada eelhindamiseks</button>
-            <p class="form-note" data-form-note>Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
+            <p class="form-note" data-form-email-option>
+              Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
+            </p>
+            <button class="btn btn-primary" type="submit" disabled>Saada eelhindamiseks</button>
+            <p class="form-note" data-form-note aria-live="polite">Vastame üldjuhul ühe tööpäeva jooksul.</p>
+            <div data-check-receipt hidden>
+              <p class="form-note"><a href="mailto:info@02signal.ai?subject=Digiteekaart.ee%20-%20eelhindamine%20-%20kas%20p%C3%A4ring%20j%C3%B5udis%20kohale%3F" data-track-event="email_click" data-track-label="check_receipt">Küsi kättesaamise kohta</a> · info@02signal.ai</p>
+              <button type="button" class="btn" data-different-inquiry hidden>Mul on uus küsimus</button>
+            </div>
           </form>
         </div>
       </section>
@@ -502,6 +515,7 @@ const schema = {
     </main>
 
     <Footer />
+    <InquiryTiming />
     <script>
       type SupportProgram = {
         id: string;
@@ -525,8 +539,8 @@ const schema = {
         money: string;
         detail: string;
         missing: string[];
-        averageRevenue: number;
-        deMinimisLeft: number;
+        averageRevenue: number | null;
+        deMinimisLeft: number | null;
       };
 
       type RikLookupResult = {
@@ -567,14 +581,11 @@ const schema = {
         error?: string;
       };
 
-      const parseMoney = (value: FormDataEntryValue | string | null): number => {
-        const normalized = String(value || "")
-          .replace(/\s/g, "")
-          .replace(/€/g, "")
-          .replace(",", ".")
-          .replace(/[^\d.]/g, "");
+      const parseMoney = (value: FormDataEntryValue | null): number | null => {
+        const normalized = String(value ?? "").trim().replace(/\s/g, "").replace(/€$/, "").replace(",", ".");
+        if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
         const number = Number(normalized);
-        return Number.isFinite(number) ? number : 0;
+        return Number.isFinite(number) ? number : null;
       };
 
       const formatEuro = (value: number): string => new Intl.NumberFormat("et-EE", {
@@ -598,36 +609,43 @@ const schema = {
         const data = new FormData(form);
         const revenueYear1 = parseMoney(data.get("revenueYear1"));
         const revenueYear2 = parseMoney(data.get("revenueYear2"));
-        const knownRevenueCount = [revenueYear1, revenueYear2].filter((value) => value > 0).length;
-        const averageRevenue = knownRevenueCount
-          ? Math.round((revenueYear1 + revenueYear2) / knownRevenueCount)
-          : 0;
+        // Unknown numbers must stay unknown. A deliberately entered 0 is a real year.
+        const averageRevenue = revenueYear1 !== null && revenueYear2 !== null
+          ? Math.round((revenueYear1 + revenueYear2) / 2)
+          : null;
         const deMinimisUsed = parseMoney(data.get("deMinimisUsed"));
-        const deMinimisLeft = Math.max(0, 300000 - deMinimisUsed);
-        const fundingNeed = String(data.get("fundingNeed") || "unknown");
-        const hasRoadmap = String(data.get("hasRoadmap") || "unknown");
+        const deMinimisLeft = deMinimisUsed === null ? null : Math.max(0, 300000 - deMinimisUsed);
+        const fundingNeed = String(data.get("fundingNeed") || "");
+        const hasRoadmap = String(data.get("hasRoadmap") || "");
 
         const missing = [];
-        if (!averageRevenue) missing.push("kahe viimase aasta müügitulu");
-        if (!deMinimisUsed) missing.push("varasemate toetuste jääk (VTA ehk vähese tähtsusega abi)");
+        if (averageRevenue === null) missing.push("kahe viimase aasta müügitulu");
+        if (!fundingNeed) missing.push("mida soovite kõige rohkem teada");
+        if (deMinimisUsed === null) missing.push("varasemate toetuste jääk (VTA ehk vähese tähtsusega abi)");
         missing.push("maksuvõla ja varasemate toetuste kontroll");
+
+        if (averageRevenue === null || !fundingNeed) {
+          return {
+            status: "puudub_info",
+            title: "Esmaseks hinnanguks on veel andmeid vaja.",
+            copy: "Valige, mida soovite teada, ja sisestage mõlema aasta müügitulu. Kui müügitulu ei olnud, sisestage 0.",
+            money: "Hinnang puudub",
+            detail: "Oma küsimuse võite saata ka ilma eelhinnanguta.",
+            missing, averageRevenue, deMinimisLeft
+          };
+        }
 
         let programId = "digital_roadmap";
         if (fundingNeed === "software") programId = "rte_software";
         if (fundingNeed === "development") programId = hasRoadmap === "yes" ? "roadmap_development" : "digital_roadmap";
         if (fundingNeed === "automation") programId = "rte_automation";
-        if (fundingNeed === "unknown") {
-          if (averageRevenue && averageRevenue < 50000) programId = "rte_software";
-          else if (averageRevenue && averageRevenue < 200000) programId = "rte_software";
-          else programId = "digital_roadmap";
-        }
+        if (fundingNeed === "unknown" && averageRevenue < 200000) programId = "rte_software";
 
         const program = getProgram(programs, programId) || programs[0];
         const minRevenue = Number(program?.minAverageRevenue || 0);
         const revenueOk = !minRevenue || averageRevenue >= minRevenue;
-        const revenueMissing = !averageRevenue && minRevenue > 0;
         const roadmapMissing = program?.roadmapRequired && hasRoadmap !== "yes";
-        const vtaRisk = deMinimisUsed > 0 && deMinimisLeft < Number(program?.supportMax || 0);
+        const vtaRisk = deMinimisLeft !== null && deMinimisLeft < Number(program?.supportMax || 0);
 
         if (program && program.roundStatus !== "open") {
           const openSoftware = getProgram(programs, "rte_software");
@@ -672,10 +690,6 @@ const schema = {
           copy = "Arendustegevuste toetus on tavaliselt järgmine samm pärast ajakohast digiteekaarti.";
           status = "puudub_info";
           missing.unshift("ajakohane digiteekaart");
-        } else if (revenueMissing) {
-          title = `${program?.shortName || "Toetus"} võib sobida, aga müügitulu on veel puudu.`;
-          copy = "Ilma müügitulu suurusjärguta ei saa abikõlblikkust rahulikult hinnata.";
-          status = "puudub_info";
         } else if (!revenueOk) {
           title = `Müügitulu järgi ei paista ${program?.shortName || "see toetus"} praegu kindel.`;
           copy = `Sisestatud keskmine müügitulu on umbes ${formatEuro(averageRevenue)}. Selle toetuse esmane piir on ${formatEuro(minRevenue)}. Võib olla mõistlik vaadata väiksemat tööd või rääkida läbi muu tee.`;
@@ -716,6 +730,9 @@ const schema = {
         };
       };
 
+      const recommended = (assessment: FundingAssessment) =>
+        assessment.status === "võib_sobida" && assessment.program?.roundStatus === "open" ? assessment.program : undefined;
+
       const writeAssessment = (form: HTMLFormElement, assessment: FundingAssessment): void => {
         const result = form.querySelector("[data-assessment-result]");
         if (!(result instanceof HTMLElement)) return;
@@ -747,33 +764,32 @@ const schema = {
 
         const summary = `${assessment.title} ${assessment.copy}`.trim();
         form.querySelector("[data-assessment-field='summary']")?.setAttribute("value", summary);
-        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "");
-        form.querySelector("[data-assessment-field='support']")?.setAttribute("value", assessment.money || "");
+        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", recommended(assessment)?.shortName || "");
+        form.querySelector("[data-assessment-field='support']")?.setAttribute("value", recommended(assessment) ? assessment.money : "");
         form.querySelector("[data-assessment-field='missing']")?.setAttribute("value", assessment.missing.join("; "));
 
         (window as any).digiteekaartTrack?.("funding_assessment_result", {
           form_name: "digiteekaart_eelhindamine",
           result_status: assessment.status,
-          recommended_program: assessment.program?.id || "",
-          possible_support: assessment.money || "",
-          average_revenue: assessment.averageRevenue || 0
+          recommended_program: recommended(assessment)?.id || "",
+          possible_support: recommended(assessment) ? assessment.money : "",
         });
         (window as any).digiteekaartTrack?.("tool_completed", {
           tool_name: "toetusfilter",
           result_tier: assessment.status,
           result_route: assessment.program?.id || "",
-          possible_support: assessment.money || ""
+          possible_support: recommended(assessment) ? assessment.money : ""
         });
         // result_high_intent means "võib_sobida" here: the filter found a
         // support program the owner plausibly qualifies for right now, not
         // just a program that exists. That is the one result tier worth a
         // human looking at before the rest of the queue.
-        if (assessment.status === "võib_sobida") {
+        if (recommended(assessment)) {
           (window as any).digiteekaartTrack?.("result_high_intent", {
             tool_name: "toetusfilter",
             result_tier: assessment.status,
             result_route: assessment.program?.id || "",
-            possible_support: assessment.money || ""
+            possible_support: recommended(assessment) ? assessment.money : ""
           });
         }
       };
@@ -884,8 +900,7 @@ const schema = {
         return body.results || [];
       };
 
-      // Page load time, sent to the server as a timing trap (see api/subscribe.js).
-      let formLoadedAt = Date.now();
+      const waitMessage = "Päring on veel saatmata. Andmed on alles. Oodake kolm sekundit ja vajutage uuesti „Saada eelhindamiseks“.";
 
       document.querySelectorAll("[data-site-lead-form]").forEach((form) => {
         if (!(form instanceof HTMLFormElement)) return;
@@ -1150,42 +1165,27 @@ const schema = {
           payload.assessmentSummary ? `Esialgne vastus: ${payload.assessmentSummary}` : null
         ].filter((v): v is string => Boolean(v));
 
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const currentForm = event.currentTarget;
-          if (!(currentForm instanceof HTMLFormElement)) return;
-          if (!currentForm.checkValidity()) {
-            currentForm.reportValidity();
-            return;
-          }
-
+        const sendAssessment = async (currentForm: HTMLFormElement) => {
           const note = currentForm.querySelector("[data-form-note]");
-          const submitButton = currentForm.querySelector("button[type='submit']");
           let data = new FormData(currentForm);
           const honeypot = String(data.get("website") || "");
-          // Server drops anything sent < 3 s or > 24 h after load. No client-side wait on purpose:
-          // a person cannot fill the required fields within 3 s of page load, and waiting here would
-          // let a scripted browser pass the timing trap. A form left open for days asks for a reload.
-          if (Date.now() - formLoadedAt > 20 * 60 * 60 * 1000) {
-            if (note) note.textContent = "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-            // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-            formLoadedAt = Date.now() - 4000;
-            return;
-          }
           await ensureRikLookup();
           data = new FormData(currentForm);
+          const request = timing.snapshot();
+          if (!request) return;
 
-          const attribution = (window as any).digiteekaartGetAttribution?.() || {};
-          const lastCta = (window as any).digiteekaartGetLastCta?.() || {};
+          if (!currentForm.reportValidity()) return;
           const assessment = makeAssessment(currentForm);
+          const chosenLabel = (name: string) => {
+            if (!data.get(name)) return "";
+            return currentForm.querySelector<HTMLSelectElement>(`select[name="${name}"]`)?.selectedOptions?.[0]?.textContent?.trim() || "";
+          };
           writeAssessment(currentForm, assessment);
           const leadId = crypto.randomUUID ? crypto.randomUUID() : `lead-${Date.now()}-${Math.random().toString(16).slice(2)}`;
           const payload = {
             leadId,
             sourceSite: currentForm.dataset.sourceSite,
             sourcePath: window.location.pathname,
-            attribution,
-            lastCta,
             company: String(data.get("company") || ""),
             registryCode: String(data.get("registryCode") || ""),
             rikCompanyName: String(data.get("rikCompanyName") || ""),
@@ -1201,13 +1201,13 @@ const schema = {
             topic: String(data.get("topic") || ""),
             revenueYear1: String(data.get("revenueYear1") || ""),
             revenueYear2: String(data.get("revenueYear2") || ""),
-            averageRevenue: assessment.averageRevenue || 0,
+            averageRevenue: assessment.averageRevenue,
             deMinimisUsed: String(data.get("deMinimisUsed") || ""),
-            deMinimisLeft: assessment.deMinimisLeft || 0,
-            hasRoadmap: String(data.get("hasRoadmap") || ""),
-            fundingNeed: String(data.get("fundingNeed") || ""),
-            recommendedProgram: assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "",
-            possibleSupport: assessment.money || "",
+            deMinimisLeft: assessment.deMinimisLeft,
+            hasRoadmap: chosenLabel("hasRoadmap"),
+            fundingNeed: chosenLabel("fundingNeed"),
+            recommendedProgram: recommended(assessment)?.shortName || "",
+            possibleSupport: recommended(assessment) ? assessment.money : "",
             assessmentSummary: `${assessment.title} ${assessment.copy}`.trim(),
             missingChecks: assessment.missing.join("; "),
             message: String(data.get("message") || ""),
@@ -1215,42 +1215,24 @@ const schema = {
             consentFundingUpdates: data.get("consentFundingUpdates") === "on",
             consentVersion: "2026-05-30"
           };
-          const fallbackText = [
-            `Ettevõte: ${payload.company}`,
-            `Registrikood: ${payload.registryCode || "-"}`,
-            `RIK ettevõte: ${payload.rikCompanyName || "-"}`,
-            `RIK staatus: ${payload.rikCompanyStatus || "-"}`,
-            `RIK vorm: ${payload.rikCompanyLegalForm || "-"}`,
-            `RIK aadress: ${payload.rikCompanyAddress || "-"}`,
-            `RIK kontrollitud: ${payload.rikCheckedAt || "-"}`,
-            `Nimi: ${payload.person}`,
-            `Roll: ${payload.role || "-"}`,
-            `Email: ${payload.email}`,
-            `Telefon: ${payload.phone || "-"}`,
-            `Suurus: ${payload.companySize || "-"}`,
-            `Teema: ${payload.topic}`,
-            `Müügitulu 1: ${payload.revenueYear1 || "-"}`,
-            `Müügitulu 2: ${payload.revenueYear2 || "-"}`,
-            `Keskmine müügitulu: ${payload.averageRevenue || "-"}`,
-            `VTA kasutatud: ${payload.deMinimisUsed || "-"}`,
-            `Digiteekaart olemas: ${payload.hasRoadmap || "-"}`,
-            `Soov: ${payload.fundingNeed || "-"}`,
-            `Soovitatud tee: ${payload.recommendedProgram || "-"}`,
-            `Võimalik toetus: ${payload.possibleSupport || "-"}`,
-            `Esialgne vastus: ${payload.assessmentSummary || "-"}`,
-            `Puuduvad kontrollid: ${payload.missingChecks || "-"}`,
-            `Soovin toetuste teateid: ${payload.consentFundingUpdates ? "jah" : "ei"}`,
-            `Kanal: ${attribution.utm_source || attribution.referrerHost || "-"}`,
-            `Kampaania: ${attribution.utm_campaign || "-"}`,
-            `Maandumisleht: ${attribution.landingPath || "-"}`,
-            `Viimane nupp: ${lastCta.cta_label || "-"}`,
-            "",
-            "Sõnum:",
-            payload.message || "-"
-          ].join("\n");
-          const fallbackHref = `mailto:info@02signal.ai?subject=${encodeURIComponent(currentForm.dataset.mailSubject || "Digiteekaart.ee päring")}&body=${encodeURIComponent(fallbackText)}`;
+          const summary = [
+            payload.person && `Nimi: ${payload.person.trim()}`,
+            payload.role && `Roll: ${payload.role.trim()}`,
+            payload.phone && `Telefon: ${payload.phone.trim()}`,
+            payload.topic && `Teema: ${payload.topic}`,
+            payload.fundingNeed && `Soov: ${payload.fundingNeed}`,
+            payload.companySize && `Suurus: ${payload.companySize}`,
+            payload.hasRoadmap && `Teekaart olemas: ${payload.hasRoadmap}`,
+            payload.recommendedProgram && `Soovitatud tee: ${payload.recommendedProgram}`,
+            payload.possibleSupport && `Võimalik toetus: ${payload.possibleSupport}`,
+            payload.message && `Sõnum: ${payload.message}`,
+          ].filter(Boolean).join(" · ");
+          if (summary.length > 600) {
+            if (note) note.textContent = `Palun lühendage teksti vähemalt ${summary.length - 600} märgi võrra või saatke pikem kiri aadressile info@02signal.ai. Teie andmed on vormis alles.`;
+            return;
+          }
 
-          submitButton?.setAttribute("disabled", "true");
+
           if (note) note.textContent = "Saadan andmed turvaliselt...";
           (window as any).digiteekaartTrack?.("lead_form_submit_attempt", {
             form_name: "digiteekaart_eelhindamine",
@@ -1258,81 +1240,65 @@ const schema = {
           });
 
           try {
-            const response = await fetch("/api/subscribe", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                // amos-ops#1944: lepingueelne päring → CS saab kohe teate (ettevõte, vajadus, e-post).
-                kind: "b2b_inquiry",
-                email: payload.email,
-                topic: "digiteekaart",
-                company_name: payload.company || payload.rikCompanyName || "",
-                request_summary: [
-                  // Kontaktiread esimesena, et 600 märgi lõikamine neid ei lõikaks.
-                  payload.person && `Nimi: ${payload.person.trim().slice(0, 80)}`,
-                  payload.role && `Roll: ${payload.role.trim().slice(0, 80)}`,
-                  payload.phone && `Telefon: ${payload.phone.trim().slice(0, 30)}`,
-                  payload.topic && `Teema: ${payload.topic}`,
-                  payload.fundingNeed && `Soov: ${payload.fundingNeed}`,
-                  payload.companySize && `Suurus: ${payload.companySize}`,
-                  payload.hasRoadmap && `Teekaart olemas: ${payload.hasRoadmap}`,
-                  payload.recommendedProgram && `Soovitatud tee: ${payload.recommendedProgram}`,
-                  payload.possibleSupport && `Võimalik toetus: ${payload.possibleSupport}`,
-                  payload.message && `Sõnum: ${payload.message}`,
-                ].filter(Boolean).join(" · ").slice(0, 600),
-                consentContact: payload.consentContact,
-                consentFundingUpdates: payload.consentFundingUpdates,
-                source_site: "funnel_digiteekaart",
-                website: honeypot,
-                form_ts: formLoadedAt,
-                cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
-              })
+            const response = await timing.send({
+              // amos-ops#1944: lepingueelne päring → CS saab kohe teate (ettevõte, vajadus, e-post).
+              kind: "b2b_inquiry",
+              email: payload.email,
+              topic: "digiteekaart",
+              company_name: payload.company || payload.rikCompanyName || "",
+              request_summary: summary,
+              consentContact: payload.consentContact,
+              consentFundingUpdates: payload.consentFundingUpdates,
+              source_site: "funnel_digiteekaart",
+              website: honeypot,
+              form_ts: request.start,
+              cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
             });
             const responseBody = await response.json().catch(() => null);
-            (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
-            if (response.status === 400 && (responseBody as any)?.code === "form_stale") {
-              // Form was open over 24 h: show the server text, keep the typed data, fresh timestamp.
-              if (note) note.textContent = (responseBody as any).message || "Vorm oli liiga kaua lahti. Vajutage uuesti „Saada“, teie andmed on alles.";
-              // Typed data stays. 4 s back, so an immediate second press is not taken for a robot (< 3 s).
-              formLoadedAt = Date.now() - 4000;
-              submitButton?.removeAttribute("disabled");
-              return;
-            }
-            if (response.status === 429) {
-              // The rate limiter working as designed, not a failure - do not
-              // fall through to the mailto fallback below (that would tell
-              // the visitor "automatic sending failed" and ask them to email
-              // instead, when actually retrying shortly would succeed).
-              if (note) note.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
-              submitButton?.removeAttribute("disabled");
-              return;
-            }
-            if (response.ok && responseBody && (responseBody as any).ok) {
-              currentForm.reset();
-              setRikStatus(currentForm, "idle");
-              if (note) note.textContent = "Aitäh. Päring on salvestatud ja jõudis meieni. Võtame ühendust ühe tööpäeva jooksul.";
-              (window as any).digiteekaartTrack?.("lead_form_submit", {
-                form_name: "digiteekaart_eelhindamine",
-                status: "saved",
-                source_site: payload.sourceSite
-              });
-              submitButton?.removeAttribute("disabled");
-              return;
-            }
+            try { (window as any).turnstile?.reset(); } catch { /* A widget error cannot undo a receipt. */ }
+            if (!timing.check(response, responseBody, request)) return;
           } catch {
-            // Fallback opens the prepared e-mail below.
+            timing.hold(request);
+            return;
           }
+          if (timing.sent(request, "Saadame kontrollitud vastuse ühe tööpäeva jooksul e-postiga.")) {
+            setRikStatus(currentForm, "idle");
+          }
+          (window as any).digiteekaartTrack?.("lead_form_submit", {
+            form_name: "digiteekaart_eelhindamine",
+            status: "saved",
+            source_site: payload.sourceSite
+          });
+        };
 
-          window.location.href = fallbackHref;
-          if (note) note.textContent = "Kui e-kiri ei avanenud, kirjutage info@02signal.ai või helistage +372 5818 0435.";
-          // No lead_form_submit here: mailto is a fallback, not a confirmed
-          // submission - the endpoint never returned response.ok. Counting it
-          // as a submit would make every failed webhook look like a conversion.
-          // lead_form_submit_attempt (fired above) already marks that the
-          // visitor tried; the funnel reads the attempt/submit gap as
-          // "endpoint failed, visitor fell back to mailto".
-          submitButton?.removeAttribute("disabled");
+        const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (!submitButton) return;
+        const timing = (window as any).createInquiryTiming({
+          form, button: submitButton, status: form.querySelector("[data-form-note]"), waitMessage,
+          answers: () => {
+            const data = new FormData(form);
+            return ["company", "registryCode", "person", "role", "email", "phone", "companySize", "topic",
+              "revenueYear1", "revenueYear2", "deMinimisUsed", "hasRoadmap", "fundingNeed", "message"].map(k =>
+              k === "email" ? String(data.get(k) || "").toLowerCase() : data.get(k));
+          },
+          problem: (reason: string) => (window as any).digiteekaartTrack?.("lead_form_error", {
+            form_name: "digiteekaart_eelhindamine", source_site: form.dataset.sourceSite, reason
+          })
         });
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (submitButton.disabled || !form.reportValidity()) return;
+          // Lock before the registry lookup as well as the final request.
+          if (!timing.begin()) return;
+          try {
+            await sendAssessment(form);
+          } finally {
+            timing.finish();
+          }
+        });
+        submitButton.disabled = false;
+        form.querySelector("[data-form-email-option]")?.setAttribute("hidden", "");
+        timing.sync();
       });
     </script>
   </body>

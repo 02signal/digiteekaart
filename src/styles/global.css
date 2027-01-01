@@ -20,6 +20,11 @@ html {
   scroll-behavior: smooth;
 }
 
+/* A field edited during submission must not scroll past the new receipt. */
+html:has([data-site-lead-form]:focus-within) {
+  scroll-behavior: auto;
+}
+
 body {
   margin: 0;
   color: var(--ink);
@@ -1284,6 +1289,20 @@ textarea {
 
 .lead-form .btn {
   margin-top: 20px;
+}
+
+[data-check-receipt][hidden],
+.btn[data-different-inquiry][hidden] {
+  display: none;
+}
+
+[data-check-receipt] {
+  grid-column: 1 / -1;
+}
+
+[data-check-receipt] a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .form-note {
