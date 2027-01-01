@@ -376,6 +376,7 @@ const schema = {
                 <div class="field">
                   <label for="hasRoadmap">Kas ajakohane digiteekaart on olemas?</label>
                   <select id="hasRoadmap" name="hasRoadmap" data-assessment-input>
+                    <option value="">Jätan vahele</option>
                     <option value="unknown">Ei tea / ei ole kindel</option>
                     <option value="yes">Jah</option>
                     <option value="no">Ei</option>
@@ -384,6 +385,7 @@ const schema = {
                 <div class="field full">
                   <label for="fundingNeed">Mida soovite kõige rohkem teada?</label>
                   <select id="fundingNeed" name="fundingNeed" data-assessment-input>
+                    <option value="">Jätan vahele</option>
                     <option value="unknown">Ma ei tea veel, millest alustada</option>
                     <option value="software">Mul on selge väike tarkvara või liidestuse töö</option>
                     <option value="roadmap">Meil on mitu ideed ja vaja on järjekorda</option>
@@ -444,10 +446,12 @@ const schema = {
                 <div class="field full">
                   <label for="topic">Mis teid praegu huvitab? *</label>
                   <select id="topic" name="topic" required>
+                    <option value="">Valige oma küsimus</option>
                     <option>Kas EIS digiteekaardi toetus sobib?</option>
                     <option>Soovin teekaardi koostamise pakkumist</option>
                     <option>Soovin teada, mis infot on vaja</option>
                     <option>Soovin rääkida toetustest ja rahastusest</option>
+                    <option>Mul on muu küsimus</option>
                   </select>
                 </div>
               </div>
@@ -527,8 +531,8 @@ const schema = {
         money: string;
         detail: string;
         missing: string[];
-        averageRevenue: number;
-        deMinimisLeft: number;
+        averageRevenue: number | null;
+        deMinimisLeft: number | null;
       };
 
       type RikLookupResult = {
@@ -569,14 +573,11 @@ const schema = {
         error?: string;
       };
 
-      const parseMoney = (value: FormDataEntryValue | string | null): number => {
-        const normalized = String(value || "")
-          .replace(/\s/g, "")
-          .replace(/€/g, "")
-          .replace(",", ".")
-          .replace(/[^\d.]/g, "");
+      const parseMoney = (value: FormDataEntryValue | null): number | null => {
+        const normalized = String(value ?? "").trim().replace(/\s/g, "").replace(/€$/, "").replace(",", ".");
+        if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
         const number = Number(normalized);
-        return Number.isFinite(number) ? number : 0;
+        return Number.isFinite(number) ? number : null;
       };
 
       const formatEuro = (value: number): string => new Intl.NumberFormat("et-EE", {
@@ -600,36 +601,43 @@ const schema = {
         const data = new FormData(form);
         const revenueYear1 = parseMoney(data.get("revenueYear1"));
         const revenueYear2 = parseMoney(data.get("revenueYear2"));
-        const knownRevenueCount = [revenueYear1, revenueYear2].filter((value) => value > 0).length;
-        const averageRevenue = knownRevenueCount
-          ? Math.round((revenueYear1 + revenueYear2) / knownRevenueCount)
-          : 0;
+        // Unknown numbers must stay unknown. A deliberately entered 0 is a real year.
+        const averageRevenue = revenueYear1 !== null && revenueYear2 !== null
+          ? Math.round((revenueYear1 + revenueYear2) / 2)
+          : null;
         const deMinimisUsed = parseMoney(data.get("deMinimisUsed"));
-        const deMinimisLeft = Math.max(0, 300000 - deMinimisUsed);
-        const fundingNeed = String(data.get("fundingNeed") || "unknown");
-        const hasRoadmap = String(data.get("hasRoadmap") || "unknown");
+        const deMinimisLeft = deMinimisUsed === null ? null : Math.max(0, 300000 - deMinimisUsed);
+        const fundingNeed = String(data.get("fundingNeed") || "");
+        const hasRoadmap = String(data.get("hasRoadmap") || "");
 
         const missing = [];
-        if (!averageRevenue) missing.push("kahe viimase aasta müügitulu");
-        if (!deMinimisUsed) missing.push("varasemate toetuste jääk (VTA ehk vähese tähtsusega abi)");
+        if (averageRevenue === null) missing.push("kahe viimase aasta müügitulu");
+        if (!fundingNeed) missing.push("mida soovite kõige rohkem teada");
+        if (deMinimisUsed === null) missing.push("varasemate toetuste jääk (VTA ehk vähese tähtsusega abi)");
         missing.push("maksuvõla ja varasemate toetuste kontroll");
+
+        if (averageRevenue === null || !fundingNeed) {
+          return {
+            status: "puudub_info",
+            title: "Esmaseks hinnanguks on veel andmeid vaja.",
+            copy: "Valige, mida soovite teada, ja sisestage mõlema aasta müügitulu. Kui müügitulu ei olnud, sisestage 0.",
+            money: "Hinnang puudub",
+            detail: "Oma küsimuse võite saata ka ilma eelhinnanguta.",
+            missing, averageRevenue, deMinimisLeft
+          };
+        }
 
         let programId = "digital_roadmap";
         if (fundingNeed === "software") programId = "rte_software";
         if (fundingNeed === "development") programId = hasRoadmap === "yes" ? "roadmap_development" : "digital_roadmap";
         if (fundingNeed === "automation") programId = "rte_automation";
-        if (fundingNeed === "unknown") {
-          if (averageRevenue && averageRevenue < 50000) programId = "rte_software";
-          else if (averageRevenue && averageRevenue < 200000) programId = "rte_software";
-          else programId = "digital_roadmap";
-        }
+        if (fundingNeed === "unknown" && averageRevenue < 200000) programId = "rte_software";
 
         const program = getProgram(programs, programId) || programs[0];
         const minRevenue = Number(program?.minAverageRevenue || 0);
         const revenueOk = !minRevenue || averageRevenue >= minRevenue;
-        const revenueMissing = !averageRevenue && minRevenue > 0;
         const roadmapMissing = program?.roadmapRequired && hasRoadmap !== "yes";
-        const vtaRisk = deMinimisUsed > 0 && deMinimisLeft < Number(program?.supportMax || 0);
+        const vtaRisk = deMinimisLeft !== null && deMinimisLeft < Number(program?.supportMax || 0);
 
         if (program && program.roundStatus !== "open") {
           const openSoftware = getProgram(programs, "rte_software");
@@ -674,10 +682,6 @@ const schema = {
           copy = "Arendustegevuste toetus on tavaliselt järgmine samm pärast ajakohast digiteekaarti.";
           status = "puudub_info";
           missing.unshift("ajakohane digiteekaart");
-        } else if (revenueMissing) {
-          title = `${program?.shortName || "Toetus"} võib sobida, aga müügitulu on veel puudu.`;
-          copy = "Ilma müügitulu suurusjärguta ei saa abikõlblikkust rahulikult hinnata.";
-          status = "puudub_info";
         } else if (!revenueOk) {
           title = `Müügitulu järgi ei paista ${program?.shortName || "see toetus"} praegu kindel.`;
           copy = `Sisestatud keskmine müügitulu on umbes ${formatEuro(averageRevenue)}. Selle toetuse esmane piir on ${formatEuro(minRevenue)}. Võib olla mõistlik vaadata väiksemat tööd või rääkida läbi muu tee.`;
@@ -718,6 +722,9 @@ const schema = {
         };
       };
 
+      const recommended = (assessment: FundingAssessment) =>
+        assessment.status === "võib_sobida" && assessment.program?.roundStatus === "open" ? assessment.program : undefined;
+
       const writeAssessment = (form: HTMLFormElement, assessment: FundingAssessment): void => {
         const result = form.querySelector("[data-assessment-result]");
         if (!(result instanceof HTMLElement)) return;
@@ -749,33 +756,32 @@ const schema = {
 
         const summary = `${assessment.title} ${assessment.copy}`.trim();
         form.querySelector("[data-assessment-field='summary']")?.setAttribute("value", summary);
-        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "");
-        form.querySelector("[data-assessment-field='support']")?.setAttribute("value", assessment.money || "");
+        form.querySelector("[data-assessment-field='program']")?.setAttribute("value", recommended(assessment)?.shortName || "");
+        form.querySelector("[data-assessment-field='support']")?.setAttribute("value", recommended(assessment) ? assessment.money : "");
         form.querySelector("[data-assessment-field='missing']")?.setAttribute("value", assessment.missing.join("; "));
 
         (window as any).digiteekaartTrack?.("funding_assessment_result", {
           form_name: "digiteekaart_eelhindamine",
           result_status: assessment.status,
-          recommended_program: assessment.program?.id || "",
-          possible_support: assessment.money || "",
-          average_revenue: assessment.averageRevenue || 0
+          recommended_program: recommended(assessment)?.id || "",
+          possible_support: recommended(assessment) ? assessment.money : "",
         });
         (window as any).digiteekaartTrack?.("tool_completed", {
           tool_name: "toetusfilter",
           result_tier: assessment.status,
           result_route: assessment.program?.id || "",
-          possible_support: assessment.money || ""
+          possible_support: recommended(assessment) ? assessment.money : ""
         });
         // result_high_intent means "võib_sobida" here: the filter found a
         // support program the owner plausibly qualifies for right now, not
         // just a program that exists. That is the one result tier worth a
         // human looking at before the rest of the queue.
-        if (assessment.status === "võib_sobida") {
+        if (recommended(assessment)) {
           (window as any).digiteekaartTrack?.("result_high_intent", {
             tool_name: "toetusfilter",
             result_tier: assessment.status,
             result_route: assessment.program?.id || "",
-            possible_support: assessment.money || ""
+            possible_support: recommended(assessment) ? assessment.money : ""
           });
         }
       };
@@ -1160,7 +1166,12 @@ const schema = {
           const request = timing.snapshot();
           if (!request) return;
 
+          if (!currentForm.reportValidity()) return;
           const assessment = makeAssessment(currentForm);
+          const chosenLabel = (name: string) => {
+            if (!data.get(name)) return "";
+            return currentForm.querySelector<HTMLSelectElement>(`select[name="${name}"]`)?.selectedOptions?.[0]?.textContent?.trim() || "";
+          };
           writeAssessment(currentForm, assessment);
           const leadId = crypto.randomUUID ? crypto.randomUUID() : `lead-${Date.now()}-${Math.random().toString(16).slice(2)}`;
           const payload = {
@@ -1182,13 +1193,13 @@ const schema = {
             topic: String(data.get("topic") || ""),
             revenueYear1: String(data.get("revenueYear1") || ""),
             revenueYear2: String(data.get("revenueYear2") || ""),
-            averageRevenue: assessment.averageRevenue || 0,
+            averageRevenue: assessment.averageRevenue,
             deMinimisUsed: String(data.get("deMinimisUsed") || ""),
-            deMinimisLeft: assessment.deMinimisLeft || 0,
-            hasRoadmap: String(data.get("hasRoadmap") || ""),
-            fundingNeed: String(data.get("fundingNeed") || ""),
-            recommendedProgram: assessment.program ? `${assessment.program.shortName}${assessment.program.roundStatus !== "open" ? " (suletud)" : ""}` : "",
-            possibleSupport: assessment.money || "",
+            deMinimisLeft: assessment.deMinimisLeft,
+            hasRoadmap: chosenLabel("hasRoadmap"),
+            fundingNeed: chosenLabel("fundingNeed"),
+            recommendedProgram: recommended(assessment)?.shortName || "",
+            possibleSupport: recommended(assessment) ? assessment.money : "",
             assessmentSummary: `${assessment.title} ${assessment.copy}`.trim(),
             missingChecks: assessment.missing.join("; "),
             message: String(data.get("message") || ""),
