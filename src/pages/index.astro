@@ -457,7 +457,7 @@ const schema = {
               <input type="checkbox" name="consentContact" required />
               <span>
                 Nõustun, et Ettevõtluskeskus OÜ kasutab minu andmeid eelhindamiseks ja ühenduse võtmiseks.
-                <a href="/privaatsus/">Privaatsus</a>
+                <a href="/privaatsus/" target="_blank" rel="noopener noreferrer">Privaatsus (avaneb uuel vahelehel)</a>
               </span>
             </label>
             <label class="checkbox">
@@ -469,7 +469,11 @@ const schema = {
               Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
             </p>
             <button class="btn btn-primary" type="submit" disabled>Saada eelhindamiseks</button>
-            <p class="form-note" data-form-note aria-live="polite">Vastame üldjuhul ühe tööpäeva jooksul. Kui süsteem ei saada, avaneb e-kirja varuvariant.</p>
+            <p class="form-note" data-form-note aria-live="polite">Vastame üldjuhul ühe tööpäeva jooksul.</p>
+            <div data-check-receipt hidden>
+              <p class="form-note"><a href="mailto:info@02signal.ai?subject=Digiteekaart.ee%20-%20eelhindamine%20-%20kas%20p%C3%A4ring%20j%C3%B5udis%20kohale%3F" data-track-event="email_click" data-track-label="check_receipt">Küsi kättesaamise kohta</a> · info@02signal.ai</p>
+              <button type="button" class="btn" data-different-inquiry hidden>Mul on uus küsimus</button>
+            </div>
           </form>
         </div>
       </section>
@@ -1156,8 +1160,6 @@ const schema = {
           const request = timing.snapshot();
           if (!request) return;
 
-          const attribution = (window as any).digiteekaartGetAttribution?.() || {};
-          const lastCta = (window as any).digiteekaartGetLastCta?.() || {};
           const assessment = makeAssessment(currentForm);
           writeAssessment(currentForm, assessment);
           const leadId = crypto.randomUUID ? crypto.randomUUID() : `lead-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -1165,8 +1167,6 @@ const schema = {
             leadId,
             sourceSite: currentForm.dataset.sourceSite,
             sourcePath: window.location.pathname,
-            attribution,
-            lastCta,
             company: String(data.get("company") || ""),
             registryCode: String(data.get("registryCode") || ""),
             rikCompanyName: String(data.get("rikCompanyName") || ""),
@@ -1213,40 +1213,6 @@ const schema = {
             return;
           }
 
-          const fallbackText = [
-            `Ettevõte: ${payload.company}`,
-            `Registrikood: ${payload.registryCode || "-"}`,
-            `RIK ettevõte: ${payload.rikCompanyName || "-"}`,
-            `RIK staatus: ${payload.rikCompanyStatus || "-"}`,
-            `RIK vorm: ${payload.rikCompanyLegalForm || "-"}`,
-            `RIK aadress: ${payload.rikCompanyAddress || "-"}`,
-            `RIK kontrollitud: ${payload.rikCheckedAt || "-"}`,
-            `Nimi: ${payload.person}`,
-            `Roll: ${payload.role || "-"}`,
-            `Email: ${payload.email}`,
-            `Telefon: ${payload.phone || "-"}`,
-            `Suurus: ${payload.companySize || "-"}`,
-            `Teema: ${payload.topic}`,
-            `Müügitulu 1: ${payload.revenueYear1 || "-"}`,
-            `Müügitulu 2: ${payload.revenueYear2 || "-"}`,
-            `Keskmine müügitulu: ${payload.averageRevenue || "-"}`,
-            `VTA kasutatud: ${payload.deMinimisUsed || "-"}`,
-            `Digiteekaart olemas: ${payload.hasRoadmap || "-"}`,
-            `Soov: ${payload.fundingNeed || "-"}`,
-            `Soovitatud tee: ${payload.recommendedProgram || "-"}`,
-            `Võimalik toetus: ${payload.possibleSupport || "-"}`,
-            `Esialgne vastus: ${payload.assessmentSummary || "-"}`,
-            `Puuduvad kontrollid: ${payload.missingChecks || "-"}`,
-            `Soovin toetuste teateid: ${payload.consentFundingUpdates ? "jah" : "ei"}`,
-            `Kanal: ${attribution.utm_source || attribution.referrerHost || "-"}`,
-            `Kampaania: ${attribution.utm_campaign || "-"}`,
-            `Maandumisleht: ${attribution.landingPath || "-"}`,
-            `Viimane nupp: ${lastCta.cta_label || "-"}`,
-            "",
-            "Sõnum:",
-            payload.message || "-"
-          ].join("\n");
-          const fallbackHref = `mailto:info@02signal.ai?subject=${encodeURIComponent(currentForm.dataset.mailSubject || "Digiteekaart.ee päring")}&body=${encodeURIComponent(fallbackText)}`;
 
           if (note) note.textContent = "Saadan andmed turvaliselt...";
           (window as any).digiteekaartTrack?.("lead_form_submit_attempt", {
@@ -1255,58 +1221,39 @@ const schema = {
           });
 
           try {
-            const response = await fetch("/api/subscribe", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                // amos-ops#1944: lepingueelne päring → CS saab kohe teate (ettevõte, vajadus, e-post).
-                kind: "b2b_inquiry",
-                email: payload.email,
-                topic: "digiteekaart",
-                company_name: payload.company || payload.rikCompanyName || "",
-                request_summary: summary,
-                consentContact: payload.consentContact,
-                consentFundingUpdates: payload.consentFundingUpdates,
-                source_site: "funnel_digiteekaart",
-                website: honeypot,
-                form_ts: request.start,
-                cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
-              })
+            const response = await timing.send({
+              // amos-ops#1944: lepingueelne päring → CS saab kohe teate (ettevõte, vajadus, e-post).
+              kind: "b2b_inquiry",
+              email: payload.email,
+              topic: "digiteekaart",
+              company_name: payload.company || payload.rikCompanyName || "",
+              request_summary: summary,
+              consentContact: payload.consentContact,
+              consentFundingUpdates: payload.consentFundingUpdates,
+              source_site: "funnel_digiteekaart",
+              website: honeypot,
+              form_ts: request.start,
+              cf_turnstile_response: String(data.get("cf-turnstile-response") || "")
             });
             const responseBody = await response.json().catch(() => null);
-            (window as any).turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
+            try { (window as any).turnstile?.reset(); } catch { /* A widget error cannot undo a receipt. */ }
             if (!timing.check(response, responseBody, request)) return;
-            if (response.status === 429) {
-              // The rate limiter working as designed, not a failure - do not
-              // fall through to the mailto fallback below (that would tell
-              // the visitor "automatic sending failed" and ask them to email
-              // instead, when actually retrying shortly would succeed).
-              if (note) note.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
-              return;
-            }
-            if (response.ok && responseBody && (responseBody as any).ok) {
-              currentForm.reset();
-              setRikStatus(currentForm, "idle");
-              if (note) note.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
-              (window as any).digiteekaartTrack?.("lead_form_submit", {
-                form_name: "digiteekaart_eelhindamine",
-                status: "saved",
-                source_site: payload.sourceSite
-              });
-              return;
-            }
           } catch {
-            // Fallback opens the prepared e-mail below.
+            timing.hold(request);
+            return;
           }
-
-          window.location.href = fallbackHref;
-          if (note) note.textContent = "Kui e-kiri ei avanenud, kirjutage info@02signal.ai või helistage +372 5818 0435.";
-          // No lead_form_submit here: mailto is a fallback, not a confirmed
-          // submission - the endpoint never returned response.ok. Counting it
-          // as a submit would make every failed webhook look like a conversion.
-          // lead_form_submit_attempt (fired above) already marks that the
-          // visitor tried; the funnel reads the attempt/submit gap as
-          // "endpoint failed, visitor fell back to mailto".
+          if (timing.snapshot()?.inquiry === request.inquiry) {
+            currentForm.reset();
+            setRikStatus(currentForm, "idle");
+            if (note) note.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
+          } else if (note) {
+            note.textContent = "Algne päring on teele pandud. Vahepeal muudetud vastused on vormis alles.";
+          }
+          (window as any).digiteekaartTrack?.("lead_form_submit", {
+            form_name: "digiteekaart_eelhindamine",
+            status: "saved",
+            source_site: payload.sourceSite
+          });
         };
 
         const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -1336,6 +1283,7 @@ const schema = {
         });
         submitButton.disabled = false;
         form.querySelector("[data-form-email-option]")?.setAttribute("hidden", "");
+        timing.sync();
       });
     </script>
   </body>

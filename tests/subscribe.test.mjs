@@ -344,18 +344,22 @@ test('server reports the same single sample for every POST without changing sile
   assert.equal(bad.headers.get('x-form-time'), String(ms));
 });
 
-function clockForm(t, page, offset, header) {
+function clockForm(t, page, offset, header, intercept, initialState = {}) {
   const epoch = 1796000000000;
   let now = epoch, resets = 0;
   t.mock.method(Date, 'now', () => now);
   const source = readFileSync(new URL(`../src/pages/${page}.astro`, import.meta.url), 'utf8');
   const handlers = {}, button = {}, status = {}, events = [], requests = [];
   const track = (name, data) => events.push({ name, data });
-  const window = { location: {}, performance: { now: () => now - epoch }, digiteekaartTrack: track };
+  const verify = { hidden:true };
+  const next = { hidden:true, addEventListener(type, cb) { handlers[type] = cb; } };
+  const history = { state:initialState, replaceState(state) { this.state = state; } };
+  const window = { history, location: {}, performance: { now: () => now - epoch }, digiteekaartTrack: track };
   const fetch = async (url, opts) => {
     assert.equal(url, '/api/subscribe');
     const body = JSON.parse(opts.body);
     requests.push(body);
+    if (intercept && requests.length === 1) return intercept(now);
     const res = await run(body);
     if (requests.length === 1 && header !== undefined) {
       if (header === null) res.headers.delete('x-form-time');
@@ -370,7 +374,11 @@ function clockForm(t, page, offset, header) {
   class Form {
     dataset = {};
     getAttribute() { return null; }
-    querySelector(q) { return q === 'button[type="submit"]' ? button : q === '[data-form-note]' ? status : null; }
+    querySelector(q) {
+      if (q === '[data-check-receipt]') return verify;
+      if (q === '[data-different-inquiry]') return next;
+      return q === 'button[type="submit"]' ? button : q === '[data-form-note]' ? status : null;
+    }
     querySelectorAll() { return []; }
     reportValidity() { return true; }
     reset() { resets++; }
@@ -390,12 +398,78 @@ function clockForm(t, page, offset, header) {
   const toggle = () => { fields.consentFundingUpdates = 'on'; handlers.change(); };
 
   const email = value => { fields.email = value; handlers.input(); };
-  return { button, status, events, requests, edit, toggle, email, get resets() { return resets; },
+  return { button, status, events, requests, edit, toggle, email, verify, next, history, location:window.location,
+    different: () => handlers.click(), get resets() { return resets; },
     advance: ms => { now += ms; }, press: () => handlers.submit({preventDefault(){}}),
     successes: () => events.filter(e => e.name === 'lead_form_submit').length };
 }
 
 for (const page of ['index', 'rte-tarkvara-liidestus']) {
+  for (const [name, reply] of [
+    ['lost connection', () => { throw new Error('test'); }],
+    ['gateway error', () => new Response('error', { status: 502 })],
+    ['ambiguous 503', () => new Response('error', { status: 503 })],
+    ['invalid JSON', () => new Response('{')],
+    ['unusable success', now => Response.json({ ok: "false" }, { headers:{'x-form-time':String(now)} })],
+    ['no response body', () => new Response(null, {status:204})]
+  ]) test(page + ' leaves ' + name + ' unresolved without opening email or repeating the request', async t => {
+    const ui = clockForm(t, page, 0, undefined, reply);
+    ui.advance(6000);
+    await ui.press();
+    assert.match(ui.status.textContent, /ei saanud kinnitada/);
+    assert.deepEqual([ui.location.href,ui.button.disabled,ui.verify.hidden,ui.next.hidden], [undefined,true,false,true]);
+    assert.deepEqual(Object.keys(ui.history.state), ['digiteekaartPending']);
+    assert.equal(ui.history.state.digiteekaartPending, true);
+    assert.equal(ui.events.at(-1).data.reason, 'receipt_unknown');
+    ui.toggle();
+    await ui.press();
+    assert.deepEqual([ui.requests.length,ui.resets,ui.successes()], [1,0,0]);
+    ui.edit('NEW');
+    assert.equal(ui.verify.hidden,true);
+    await ui.press();
+    assert.deepEqual([ui.requests.length,ui.resets,ui.successes()], [2,1,1]);
+    ui.edit('ABC');
+    assert.equal(ui.button.disabled,true);
+    assert.doesNotMatch(JSON.stringify(ui.events), /ABC|example|1796000|NEW/);
+  });
+  test(page + ' warns on return and requires a separate action before another question', async t => {
+    const ui = clockForm(t, page, 0, undefined, null, { digiteekaartPending:true, scroll:42 });
+    ui.advance(5000);
+    await ui.press();
+    assert.equal(ui.requests.length,0);
+    assert.equal(ui.next.hidden,false);
+    ui.different();
+    assert.equal(ui.button.disabled,false);
+    assert.equal(ui.requests.length,0);
+    assert.equal(ui.history.state.scroll,42);
+    assert.equal(ui.history.state.digiteekaartPending,undefined);
+    ui.edit('NEW');
+    await ui.press();
+    assert.equal(ui.successes(),1);
+  });
+  for (const [status,message,reason] of [
+    [400,'Vigane päring.','invalid'], [429,'Liiga palju päringuid.','rate_limited'],
+    [503,'Ühenduse võtmine on hetkel ajutiselt suletud.','unavailable']
+  ]) test(page + ' known rejection ' + status + ' retains form, allows manual retry', async t => {
+    const ui = clockForm(t,page,0,undefined,() => Response.json({message},{status}));
+    ui.advance(6000);
+    await ui.press();
+    assert.equal(ui.events.at(-1).data.reason,reason);
+    assert.deepEqual([ui.requests.length,ui.button.disabled,ui.resets,ui.location.href], [1,false,0,undefined]);
+    assert.equal(ui.history.state.digiteekaartPending,undefined);
+    await ui.press();
+    assert.deepEqual([ui.requests.length,ui.resets,ui.successes()],[2,1,1]);
+  });
+  test(page + ' never discards changes made while waiting for the receipt', async t => {
+    const ui = clockForm(t,page,0,undefined,now => {
+      ui.edit('NEXT');
+      return Response.json({ok:true},{headers:{'x-form-time':String(now)}});
+    });
+    ui.advance(6000);
+    await ui.press();
+    assert.deepEqual([ui.successes(),ui.resets,ui.requests.length],[1,0,1]);
+    assert.match(ui.status.textContent,/Vahepeal muudetud/);
+  });
   for (const offset of [500, 4000, 360000, -86400000]) {
     test(page + ' clock offset ' + offset + ' requires another press after three seconds', async t => {
       const ui = clockForm(t, page, offset);

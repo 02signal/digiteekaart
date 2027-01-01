@@ -1286,6 +1286,20 @@ textarea {
   margin-top: 20px;
 }
 
+[data-check-receipt][hidden],
+.btn[data-different-inquiry][hidden] {
+  display: none;
+}
+
+[data-check-receipt] {
+  grid-column: 1 / -1;
+}
+
+[data-check-receipt] a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .form-note {
   margin: 14px 0 0;
   color: var(--muted);

@@ -382,14 +382,17 @@ const schema = {
                 <input type="checkbox" name="consent" required />
                 <span>
                   Nõustun, et Ettevõtluskeskus OÜ kasutab neid andmeid minu päringule vastamiseks ja minuga ühenduse võtmiseks.
-                  <a href="/privaatsus/">Privaatsus</a>
+                  <a href="/privaatsus/" target="_blank" rel="noopener noreferrer">Privaatsus (avaneb uuel vahelehel)</a>
                 </span>
               </label>
               <p class="form-note" data-form-email-option>
                 Kui saatmisnupp ei tööta, kirjutage <a href={emailHref} data-track-event="email_click" data-track-label="form_email_option">info@02signal.ai</a>.
               </p>
               <button class="btn btn-primary" type="submit" disabled>Küsi kindla hinnaga pakkumist</button>
-              <p class="form-note">Kui saatmine ei õnnestu, avaneb e-kirja varuvariant.</p>
+              <div data-check-receipt hidden>
+                <p class="form-note"><a href="mailto:info@02signal.ai?subject=Digiteekaart.ee%20-%20liidestus%20-%20kas%20p%C3%A4ring%20j%C3%B5udis%20kohale%3F" data-track-event="email_click" data-track-label="check_receipt">Küsi kättesaamise kohta</a> · info@02signal.ai</p>
+                <button type="button" class="btn" data-different-inquiry hidden>Mul on uus küsimus</button>
+              </div>
               <p class="form-note" id="form-status" aria-live="polite"></p>
             </form>
             <p>
@@ -460,23 +463,6 @@ const schema = {
         ].filter(Boolean).join(" · ");
       };
 
-      const mailFallback = (data) => {
-        const body = encodeURIComponent(
-          [
-            "Liidestus kindla hinnaga: pakkumise päring",
-            "",
-            `Ettevõte: ${data.company}`,
-            `Registrikood: ${data.regcode || "-"}`,
-            `Süsteemid: ${data.systems}`,
-            `Töö: ${data.task}`,
-            `Roll: ${data.role}`,
-            `E-post: ${data.email}`,
-            `Telefon: ${data.phone || "-"}`,
-            `Leht: ${PAGE_TAG}`
-          ].join("\n")
-        );
-        window.location.href = `${emailHref}&body=${body}`;
-      };
 
       const submitButton = form?.querySelector('button[type="submit"]');
       const timing = form && window.createInquiryTiming({
@@ -513,50 +499,44 @@ const schema = {
         }
 
         if (!timing.begin()) return;
+        const request = timing.snapshot();
         try {
-          const request = timing.snapshot();
           if (!request) return;
           track("lead_form_submit_attempt");
           statusEl.textContent = "Saadan...";
-          const response = await fetch("/api/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind: "b2b_inquiry",
-              email: data.email,
-              topic: "digiteekaart",
-              company_name: data.company,
-              consentContact: formData.get("consent") === "on",
-              request_summary: summary,
-              source_site: SOURCE_SITE,
-              website: String(formData.get("website") || ""),
-              form_ts: request.start,
-              cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
-            })
+          const response = await timing.send({
+            kind: "b2b_inquiry",
+            email: data.email,
+            topic: "digiteekaart",
+            company_name: data.company,
+            consentContact: formData.get("consent") === "on",
+            request_summary: summary,
+            source_site: SOURCE_SITE,
+            website: String(formData.get("website") || ""),
+            form_ts: request.start,
+            cf_turnstile_response: String(formData.get("cf-turnstile-response") || "")
           });
           const responseBody = await response.json().catch(() => null);
-          window.turnstile?.reset(); // token is single-use; fetch a fresh one for any retry
+          try { window.turnstile?.reset(); } catch { /* A widget error cannot undo a receipt. */ }
           if (!timing.check(response, responseBody, request)) return;
-          if (response.status === 429) {
-            statusEl.textContent = "Korraga tuli liiga palju päringuid. Palun proovi mõne minuti pärast uuesti.";
-            return;
+          if (timing.snapshot()?.inquiry === request.inquiry) {
+            form.reset();
+            statusEl.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
+          } else {
+            statusEl.textContent = "Algne päring on teele pandud. Vahepeal muudetud vastused on vormis alles.";
           }
-          if (!response.ok || !responseBody?.ok) throw new Error(`capture failed: ${response.status}`);
-
-          track("lead_form_submit", { submit_mode: "amos" });
-          form.reset();
-          statusEl.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
         } catch {
-          // No lead_form_submit here: mailto is only a fallback, not a confirmed submission.
-          statusEl.textContent = "Automaatne saatmine ei õnnestunud. Avan e-kirja varuvariandi.";
-          mailFallback(data);
+          if (request) timing.hold(request);
+          return;
         } finally {
           timing.finish();
         }
+        track("lead_form_submit", { submit_mode: "amos" });
       });
       if (submitButton) {
         submitButton.disabled = false;
         form.querySelector("[data-form-email-option]")?.setAttribute("hidden", "");
+        timing.sync();
       }
     </script>
   </body>
