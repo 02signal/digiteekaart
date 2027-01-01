@@ -375,6 +375,7 @@ function clockForm(t, page, offset, header, intercept, initialState = {}) {
     dataset = {};
     getAttribute() { return null; }
     querySelector(q) {
+      if (q === 'input[name="email"]') return { value:fields.email };
       if (q === '[data-check-receipt]') return verify;
       if (q === '[data-different-inquiry]') return next;
       return q === 'button[type="submit"]' ? button : q === '[data-form-note]' ? status : null;
@@ -399,7 +400,7 @@ function clockForm(t, page, offset, header, intercept, initialState = {}) {
 
   const email = value => { fields.email = value; handlers.input(); };
   return { button, status, events, requests, edit, toggle, email, verify, next, history, location:window.location,
-    different: () => handlers.click(), get resets() { return resets; },
+    focus: () => handlers.focusin(), different: () => handlers.click(), get resets() { return resets; },
     advance: ms => { now += ms; }, press: () => handlers.submit({preventDefault(){}}),
     successes: () => events.filter(e => e.name === 'lead_form_submit').length };
 }
@@ -439,11 +440,38 @@ for (const page of ['index', 'rte-tarkvara-liidestus']) {
     assert.equal(ui.requests.length,0);
     assert.equal(ui.next.hidden,false);
     ui.different();
-    assert.equal(ui.button.disabled,false);
+    assert.equal(ui.button.disabled,true);
+    assert.match(ui.status.textContent,/muutke küsimust/);
+    await ui.press();
     assert.equal(ui.requests.length,0);
     assert.equal(ui.history.state.scroll,42);
-    assert.equal(ui.history.state.digiteekaartPending,undefined);
+    assert.equal(ui.history.state.digiteekaartPending,true);
     ui.edit('NEW');
+    await ui.press();
+    assert.equal(ui.successes(),1);
+    ui.edit('ABC');
+    assert.equal(ui.button.disabled,true);
+  });
+  test(page + ' editing before confirming a different question keeps the first version on hold', async t => {
+    const ui = clockForm(t,page,0,undefined,null,{ digiteekaartPending:true });
+    ui.advance(5000);
+    ui.focus();
+    ui.edit('NEXT');
+    ui.different();
+    await ui.press();
+    assert.equal(ui.successes(),1);
+    ui.edit('ABC');
+    await ui.press();
+    assert.equal(ui.requests.length,1);
+  });
+  test(page + ' an empty form on return does not lock the first new question', async t => {
+    const ui = clockForm(t,page,0,undefined,null,{ digiteekaartPending:true });
+    ui.email('');
+    ui.focus();
+    ui.different();
+    assert.equal(ui.history.state.digiteekaartPending,undefined);
+    ui.email('test@example.invalid');
+    ui.advance(5000);
     await ui.press();
     assert.equal(ui.successes(),1);
   });
