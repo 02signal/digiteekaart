@@ -1,4 +1,5 @@
 ---
+import SeoMeta from "../components/SeoMeta.astro";
 import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { roundLabel } from "../data/supportPrograms";
@@ -47,15 +48,7 @@ const schema = {
       content="Vaadake lihtsat musternäidist, milline digitaliseerimise teekaart aitab omanikul näha kitsaskohti, raha, prioriteete ja järgmisi samme."
     />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://digiteekaart.ee/musterteekaart/" />
-    <meta property="og:title" content="Musterteekaart ettevõtte omanikule" />
-    <meta
-      property="og:description"
-      content="Praktiline näidis: kus töö venib, mis maksab raha, mida teha esimesena ja millist toetust võib kontrollida."
-    />
-    <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://digiteekaart.ee/musterteekaart/" />
-    <meta property="og:image" content="https://digiteekaart.ee/hero-digiteekaart.png" />
+    <SeoMeta url="https://digiteekaart.ee/musterteekaart/" type="article" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>

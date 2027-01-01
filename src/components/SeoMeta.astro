@@ -1,0 +1,35 @@
+---
+import { SHARE_CARDS } from "../data/jagamispildid.mjs";
+
+interface Props {
+  url: string;
+  type?: "website" | "article";
+}
+const { url, type = "website" } = Astro.props;
+const path = new URL(url).pathname;
+const card = SHARE_CARDS[path as keyof typeof SHARE_CARDS];
+if (!card) throw new Error(`Lisa lehe ${path} jagamistekst faili src/data/jagamispildid.mjs`);
+const { title, description } = card;
+const slug = path.split("/").filter(Boolean).join("-") || "home";
+const image = new URL(`/og/${slug}.png`, url).href;
+const alt = `${title}${/[.!?]$/.test(title) ? "" : "."} ${description}`;
+---
+
+<link rel="canonical" href={url} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:type" content={type} />
+<meta property="og:url" content={url} />
+<meta property="og:locale" content="et_EE" />
+<meta property="og:site_name" content="Digiteekaart.ee" />
+<meta property="og:image" content={image} />
+<meta property="og:image:secure_url" content={image} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={alt} />

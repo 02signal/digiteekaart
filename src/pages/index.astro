@@ -1,4 +1,5 @@
 ---
+import SeoMeta from "../components/SeoMeta.astro";
 import InquiryTiming from "../components/InquiryTiming.astro";
 import Analytics from "../components/Analytics.astro";
 import Turnstile from "../components/Turnstile.astro";
@@ -64,16 +65,7 @@ const schema = {
       name="description"
       content="Aitame Eesti ettevõtte omanikul aru saada, kas EIS digitaliseerimise teekaardi toetus võiks sobida ja mida teekaart peab sisaldama."
     />
-    <link rel="canonical" href="https://digiteekaart.ee/" />
-    <meta property="og:title" content="Digiteekaart.ee | Digitaliseerimise teekaardi eelhindamine" />
-    <meta
-      property="og:description"
-      content="Selge esimene kontroll: kas ettevõte võiks EIS digitaliseerimise teekaardi toetuseks sobida ja milline töö on vaja ette valmistada."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://digiteekaart.ee/" />
-    <meta property="og:image" content="https://digiteekaart.ee/hero-digiteekaart.png" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <SeoMeta url="https://digiteekaart.ee/" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     <Analytics />
   </head>
