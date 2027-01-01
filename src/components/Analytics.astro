@@ -11,93 +11,68 @@ const brand = "digiteekaart";
 <link rel="alternate" type="text/plain" href="/llms.txt" title="Digiteekaart.ee LLM summary" />
 <link rel="alternate" type="application/json" href="/site-profile.json" title="Digiteekaart.ee machine-readable profile" />
 
-{umamiWebsiteId ? (
-  <script
-    is:inline
-    defer
-    src={`${umamiHost}/script.js`}
-    data-website-id={umamiWebsiteId}
-  ></script>
-) : null}
-
 <script is:inline define:vars={{ brand }}>
   (() => {
-    const attributionKey = "digiteekaart:attribution";
-    const lastCtaKey = "digiteekaart:last_cta";
-    const campaignKeys = [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "gclid",
-      "gbraid",
-      "wbraid",
-      "msclkid",
-      "fbclid",
-      "li_fat_id"
-    ];
-
-    const safeJsonRead = (key) => {
-      try {
-        return JSON.parse(sessionStorage.getItem(key) || "{}") || {};
-      } catch {
-        return {};
+    const campaignKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
+    const clickKeys = ["gclid", "gbraid", "wbraid", "msclkid", "fbclid", "li_fat_id"];
+    const readTags = (params) => {
+      const tags = {};
+      for (const key of campaignKeys) {
+        const values = params.getAll(key);
+        if (values.length > 1) return {};
+        if (values.length && !/^[a-z0-9._-]{1,64}$/i.test(values[0])) return {};
+        // Match the request summary limit. Do not truncate different campaigns to the same code.
+        if (key === "utm_campaign" && values[0]?.length > 60) return {};
+        if (values.length) tags[key] = values[0];
       }
+      return tags;
     };
 
-    const safeJsonWrite = (key, value) => {
+    // Umami also sends its own page URL. Retain the UTM filters used in
+    // aggregate reports but omit click identifiers and unrelated URL data.
+    const reportUrl = (value, page = false) => {
+      if (!value) return "";
       try {
-        sessionStorage.setItem(key, JSON.stringify(value));
-      } catch {
-        // If storage is unavailable, events still work without attribution context.
+        const u = new URL(value, window.location.href);
+        if (!["https:", "http:"].includes(u.protocol)) return "";
+        const search = page ? new URLSearchParams(readTags(u.searchParams)).toString() : "";
+        return (value.startsWith("/") && !value.startsWith("//") ? "" : u.origin)
+          + u.pathname + (search ? "?" + search : "");
+      } catch { return ""; }
+    };
+    window.digiteekaartBeforeSend = (_type, data) => {
+      if (!data || typeof data !== "object") return data;
+      const clean = { ...data };
+      if (clean.url) clean.url = reportUrl(clean.url, true);
+      if (clean.referrer) {
+        try {
+          const ref = reportUrl(clean.referrer);
+          clean.referrer = ref ? new URL(ref, window.location.href).origin + "/" : "";
+        } catch { clean.referrer = ""; }
       }
+      return clean;
     };
 
-    const referrerHost = (referrer) => {
-      if (!referrer) return "";
-      try {
-        return new URL(referrer).hostname;
-      } catch {
-        return "";
-      }
-    };
-
-    const captureAttribution = () => {
+    // ADR-039: use only this document's URL. No campaign or CTA carries to a new page.
+    const attributionSnapshot = (() => {
       const params = new URLSearchParams(window.location.search);
-      const current = safeJsonRead(attributionKey);
-      const now = new Date().toISOString();
-
-      if (!current.landingPage) {
-        current.landingPage = window.location.href;
-        current.landingPath = `${window.location.pathname}${window.location.search}`;
-        current.firstReferrer = document.referrer || "";
-        current.referrerHost = referrerHost(document.referrer);
-        current.firstSeenAt = now;
-      }
-
-      current.currentPage = window.location.href;
-      current.currentPath = `${window.location.pathname}${window.location.search}`;
-      current.lastSeenAt = now;
-
-      let hasCampaignValue = false;
-      campaignKeys.forEach((key) => {
-        const value = params.get(key);
-        if (!value) return;
-        hasCampaignValue = true;
-        current[key] = value;
-      });
-
-      if (hasCampaignValue) {
-        current.campaignCapturedAt = now;
-      }
-
-      safeJsonWrite(attributionKey, current);
-      return current;
-    };
-
-    const getAttribution = () => captureAttribution();
-    const getLastCta = () => safeJsonRead(lastCtaKey);
+      return {
+        landingPage: window.location.origin + window.location.pathname,
+        landingPath: window.location.pathname,
+        referrerHost: (() => {
+          try {
+            const ref = new URL(document.referrer);
+            return ["http:", "https:"].includes(ref.protocol) && ref.hostname !== window.location.hostname
+              ? ref.hostname : "";
+          } catch { return ""; }
+        })(),
+        ...readTags(params),
+        click_id_type: clickKeys.find(k => params.has(k)) || ""
+      };
+    })();
+    let documentCta = {};
+    const getAttribution = () => ({ ...attributionSnapshot });
+    const getLastCta = () => ({ ...documentCta });
     const compactAttribution = () => {
       const attribution = getAttribution();
       const lastCta = getLastCta();
@@ -108,14 +83,11 @@ const brand = "digiteekaart";
         utm_medium: attribution.utm_medium || "",
         utm_campaign: attribution.utm_campaign || "",
         utm_content: attribution.utm_content || "",
-        utm_term: attribution.utm_term || "",
-        click_id_type: attribution.gclid ? "gclid" : attribution.msclkid ? "msclkid" : attribution.fbclid ? "fbclid" : attribution.li_fat_id ? "li_fat_id" : "",
+        click_id_type: attribution.click_id_type || "",
         last_cta_label: lastCta.cta_label || "",
         last_cta_event: lastCta.event_name || ""
       };
     };
-
-    captureAttribution();
 
     const track = (eventName, params = {}) => {
       // Optional page code (body[data-leht-kood]) so one landing page can be
@@ -201,11 +173,11 @@ const brand = "digiteekaart";
       const cta = {
         event_name: eventName,
         cta_label: target.getAttribute("data-track-label") || target.textContent?.trim() || "",
-        cta_href: target instanceof HTMLAnchorElement ? target.href : "",
-        cta_path: target instanceof HTMLAnchorElement ? `${target.pathname}${target.search}${target.hash}` : "",
+        cta_href: target instanceof HTMLAnchorElement ? reportUrl(target.href) : "",
+        cta_path: target instanceof HTMLAnchorElement && reportUrl(target.href) ? target.pathname : "",
         clicked_at: new Date().toISOString()
       };
-      safeJsonWrite(lastCtaKey, cta);
+      documentCta = cta;
       track(eventName, {
         cta_label: cta.cta_label,
         cta_href: cta.cta_href,
@@ -243,3 +215,13 @@ const brand = "digiteekaart";
     });
   })();
 </script>
+
+{umamiWebsiteId ? (
+  <script
+    is:inline
+    defer
+    src={`${umamiHost}/script.js`}
+    data-website-id={umamiWebsiteId}
+    data-before-send="digiteekaartBeforeSend"
+  ></script>
+) : null}
