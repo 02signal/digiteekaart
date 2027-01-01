@@ -9,6 +9,7 @@
     let sending = false;
     const held = new Set();
     const uncertain = "Saatmist ei saanud kinnitada. Vastused on vormis alles. Ärge saatke sama päringut uuesti. Kui te ühe tööpäeva jooksul vastust ei saa, küsige, kas päring jõudis kohale.";
+    const editedUncertain = "Algse päringu saatmist ei saanud kinnitada. Muudatusi ei saadetud. Teie parandused on vormis alles. Küsige aadressilt info@02signal.ai, kas algne päring jõudis kohale. Lisage päringu kuupäev ja täpsustus.";
     const verify = form.querySelector?.("[data-check-receipt]");
     const next = form.querySelector?.("[data-different-inquiry]");
     // Only a boolean on this history entry. Never put form values, identifiers
@@ -27,6 +28,14 @@
     };
     // The form supplies only meaningful fields, never checkboxes or tracking codes.
     const key = () => JSON.stringify(answers().map(value => String(value ?? "").replace(/\s+/g, "")));
+    // A repeat check may ignore spaces and checkboxes. Deciding whether
+    // we can clear the form must preserve those edits too. Memory only.
+    const draft = () => {
+      const fields = new FormData(form);
+      return JSON.stringify([answers(), fields.get("email"), fields.get("consent"),
+        fields.get("consentContact"), fields.get("consentFundingUpdates")]);
+    };
+    let receipt;
     const elapsed = () => retryTick === null ? Date.now() - formLoadedAt : window.performance.now() - retryTick;
     const restart = (sample = null) => {
       formLoadedAt = Date.now();
@@ -36,10 +45,16 @@
     const explain = text => {
       if (!status) return;
       status.textContent = text;
-      const box = status.getBoundingClientRect?.();
-      if (box && (box.top < 0 || box.bottom > window.innerHeight)) {
-        status.scrollIntoView({ block: "center", behavior: "instant" });
-      }
+      const reveal = () => {
+        if (status.textContent !== text) return;
+        const box = status.getBoundingClientRect?.();
+        if (box && (box.top < 0 || box.bottom > window.innerHeight)) {
+          status.scrollIntoView({ block: "center", behavior: "instant" });
+        }
+      };
+      // The active field and receipt link can move during the same frame.
+      if (window.requestAnimationFrame) window.requestAnimationFrame(reveal);
+      else reveal();
     };
     const wait = (expired) => {
       const text = (expired ? "Vorm aegus. " : "") + waitMessage;
@@ -64,8 +79,10 @@
     const sync = () => {
       if (sending || !button) return;
       button.disabled = returning || held.has(key());
-      if (verify) verify.hidden = !button.disabled;
+      const needsCheck = status?.textContent === editedUncertain;
+      if (verify) verify.hidden = !button.disabled && !needsCheck;
       if (next) next.hidden = !returning;
+      if (needsCheck) return;
       if (status && returning) status.textContent = "Eelmise päringu kättesaamine jäi lahtiseks. Kontrollige seda enne sama küsimuse uuesti saatmist.";
       else if (status && button.disabled) status.textContent = restored && key() === restored ? same : uncertain;
       else if (status && [same, uncertain].includes(status.textContent)) status.textContent = "";
@@ -82,12 +99,18 @@
     const hold = (request, reason = "receipt_unknown") => {
       held.add(request.inquiry);
       remember(true);
-      explain(uncertain);
+      receipt = draft() !== request.draft ? editedUncertain : undefined;
+      explain(receipt || uncertain);
       problem(reason);
       return false;
     };
-    form.addEventListener("input", sync);
-    form.addEventListener("change", sync);
+    const onEdit = () => {
+      if (receipt && status?.textContent === receipt) status.textContent = "";
+      receipt = undefined;
+      sync();
+    };
+    form.addEventListener("input", onEdit);
+    form.addEventListener("change", onEdit);
     return {
       sync,
       hold,
@@ -123,7 +146,16 @@
       // Take the final snapshot after any asynchronous pre-checks.
       snapshot() {
         const inquiry = key();
-        return held.has(inquiry) ? null : { inquiry, start: serverStart ?? formLoadedAt };
+        return held.has(inquiry) ? null : { inquiry, draft: draft(), start: serverStart ?? formLoadedAt };
+      },
+      sent(request, reply) {
+        const edited = draft() !== request.draft;
+        if (!edited) form.reset();
+        receipt = edited
+          ? "Algne päring läks teele. Vastame ühe tööpäeva jooksul. Vahepeal muudetud andmed on vormis alles. Muudatusi ei saadetud. Saatke täpsustus aadressile info@02signal.ai ja märkige päringu kuupäev."
+          : "Aitäh, päring on teele pandud. " + reply + " Kui vastust ei tule, kirjutage info@02signal.ai ja märkige päringu kuupäev.";
+        explain(receipt);
+        return !edited;
       },
       check(response, body, request) {
         const stamp = response.headers?.get?.("x-form-time");

@@ -488,6 +488,52 @@ for (const page of ['index', 'rte-tarkvara-liidestus']) {
     await ui.press();
     assert.deepEqual([ui.requests.length,ui.resets,ui.successes()],[2,1,1]);
   });
+  test(page + ' gives the customer one next step after sending', async t => {
+    const ui = clockForm(t,page,0);
+    ui.advance(6000);
+    await ui.press();
+    assert.deepEqual([ui.successes(),ui.resets,ui.requests.length],[1,1,1]);
+    assert.match(ui.status.textContent, /ühe tööpäeva jooksul/);
+    assert.match(ui.status.textContent, page === 'index' ? /kontrollitud vastuse/ : /30-minutilise/);
+    assert.match(ui.status.textContent, /info@02signal\.ai.*päringu kuupäev/);
+    assert.doesNotMatch(ui.status.textContent, /jõudis|salvestatud|test@example|ABC/);
+    assert.equal(ui.location.href, undefined);
+    assert.equal(ui.verify.hidden,true);
+    ui.edit('NEW');
+    assert.doesNotMatch(ui.status.textContent, /teele pandud/);
+  });
+  const changes = [['space in answer', ui => ui.edit('A BC')]];
+  if (page === 'index') changes.push(['newsletter choice', ui => ui.toggle()]);
+  for (const [label, change] of changes) test(page + ' preserves a pending edit to ' + label, async t => {
+    const ui = clockForm(t,page,0,undefined,now => {
+      change(ui);
+      return Response.json({ok:true},{headers:{'x-form-time':String(now)}});
+    });
+    ui.advance(6000);
+    await ui.press();
+    assert.deepEqual([ui.successes(),ui.resets,ui.requests.length],[1,0,1]);
+    assert.match(ui.status.textContent,/Muudatusi ei saadetud/);
+    assert.match(ui.status.textContent,/ühe tööpäeva jooksul.*info@02signal\.ai/);
+    assert.doesNotMatch(JSON.stringify([ui.events,ui.history.state,ui.status.textContent]),/A BC|ABC|test@example/);
+    assert.equal(ui.requests[0].consentFundingUpdates ?? false,false);
+    assert.equal(ui.location.href,undefined);
+  });
+  for (const edit of ['DIFFERENT', 'A BC']) test(page + ' keeps the first unresolved message visible after editing to ' + edit, async t => {
+    const ui = clockForm(t,page,0,undefined,() => {
+      ui.edit(edit);
+      throw new Error('test');
+    });
+    ui.advance(6000);
+    await ui.press();
+    assert.deepEqual([ui.successes(),ui.resets,ui.requests.length],[0,0,1]);
+    assert.match(ui.status.textContent,/ei saanud kinnitada.*Muudatusi ei saadetud.*info@02signal\.ai/);
+    assert.deepEqual([ui.button.disabled,ui.verify.hidden],[edit === 'A BC',false]);
+    assert.deepEqual(Object.keys(ui.history.state),['digiteekaartPending']);
+    assert.doesNotMatch(JSON.stringify(ui.events),/A BC|ABC|DIFFERENT|test@example/);
+    ui.edit('ABC');
+    await ui.press();
+    assert.deepEqual([ui.requests.length,ui.button.disabled,ui.verify.hidden], [1,true,false]);
+  });
   test(page + ' never discards changes made while waiting for the receipt', async t => {
     const ui = clockForm(t,page,0,undefined,now => {
       ui.edit('NEXT');

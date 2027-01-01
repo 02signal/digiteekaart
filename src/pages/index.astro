@@ -1261,12 +1261,8 @@ const schema = {
             timing.hold(request);
             return;
           }
-          if (timing.snapshot()?.inquiry === request.inquiry) {
-            currentForm.reset();
+          if (timing.sent(request, "Saadame kontrollitud vastuse ühe tööpäeva jooksul e-postiga.")) {
             setRikStatus(currentForm, "idle");
-            if (note) note.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
-          } else if (note) {
-            note.textContent = "Algne päring on teele pandud. Vahepeal muudetud vastused on vormis alles.";
           }
           (window as any).digiteekaartTrack?.("lead_form_submit", {
             form_name: "digiteekaart_eelhindamine",

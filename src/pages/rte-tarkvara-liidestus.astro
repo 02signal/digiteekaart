@@ -531,12 +531,7 @@ const schema = {
           const responseBody = await response.json().catch(() => null);
           try { window.turnstile?.reset(); } catch { /* A widget error cannot undo a receipt. */ }
           if (!timing.check(response, responseBody, request)) return;
-          if (timing.snapshot()?.inquiry === request.inquiry) {
-            form.reset();
-            statusEl.textContent = "Aitäh, päring on teele pandud. Vastame ühe tööpäeva jooksul.";
-          } else {
-            statusEl.textContent = "Algne päring on teele pandud. Vahepeal muudetud vastused on vormis alles.";
-          }
+          timing.sent(request, "Vastame ühe tööpäeva jooksul ja pakume tasuta 30-minutilise kaardistuse aja.");
         } catch {
           if (request) timing.hold(request);
           return;

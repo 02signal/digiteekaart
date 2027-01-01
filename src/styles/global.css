@@ -20,6 +20,11 @@ html {
   scroll-behavior: smooth;
 }
 
+/* A field edited during submission must not scroll past the new receipt. */
+html:has([data-site-lead-form]:focus-within) {
+  scroll-behavior: auto;
+}
+
 body {
   margin: 0;
   color: var(--ink);
