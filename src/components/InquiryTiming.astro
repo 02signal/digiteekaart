@@ -51,19 +51,31 @@
         }
       }, Math.max(0, minMs - elapsed()));
     };
+    // A reloaded page can have answers restored by the browser. Snapshot
+    // them locally before the first edit, never in the history entry.
+    let restored;
+    const beforeEdit = () => {
+      if (!returning || restored !== undefined) return;
+      restored = form.querySelector?.('input[name="email"]')?.value?.trim() ? key() : null;
+    };
+    form.addEventListener("focusin", beforeEdit);
+    form.addEventListener("beforeinput", beforeEdit);
+    const same = "Need vastused on endiselt vormis. Uue päringu jaoks muutke küsimust.";
     const sync = () => {
       if (sending || !button) return;
       button.disabled = returning || held.has(key());
       if (verify) verify.hidden = !button.disabled;
       if (next) next.hidden = !returning;
       if (status && returning) status.textContent = "Eelmise päringu kättesaamine jäi lahtiseks. Kontrollige seda enne sama küsimuse uuesti saatmist.";
-      else if (status && button.disabled) status.textContent = uncertain;
-      else if (status?.textContent === uncertain) status.textContent = "";
+      else if (status && button.disabled) status.textContent = restored && key() === restored ? same : uncertain;
+      else if (status && [same, uncertain].includes(status.textContent)) status.textContent = "";
     };
     next?.addEventListener?.("click", () => {
       if (!returning || sending) return;
+      beforeEdit();
+      if (restored) held.add(restored);
       returning = false;
-      remember(false);
+      remember(held.size > 0);
       if (status) status.textContent = "Kontrollige uue päringu andmeid enne saatmist.";
       sync();
     });
