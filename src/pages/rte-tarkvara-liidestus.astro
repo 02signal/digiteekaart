@@ -451,23 +451,28 @@ const schema = {
 
       // utm_campaign goes into the request text only as a short, plain token
       // (no personal data; letters, digits, dash, underscore, dot).
-      const campaignTag = () => {
+      const campaignDetails = () => {
         const attribution = typeof window.digiteekaartGetAttribution === "function" ? window.digiteekaartGetAttribution() : {};
-        return String(attribution.utm_campaign || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+        return {
+          linked: attribution.utm_medium === "ristviide",
+          campaign: String(attribution.utm_campaign || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60)
+        };
       };
 
       const buildSummary = (data) => {
-        const campaign = campaignTag();
-        return [
+        const { linked, campaign } = campaignDetails();
+        const content = [
           "Liidestus kindla hinnaga",
           data.phone && `Telefon: ${data.phone}`,
           data.regcode && `Registrikood: ${data.regcode}`,
           `Roll: ${data.role}`,
           `Süsteemid: ${data.systems}`,
           `Töö: ${data.task}`,
-          `Leht: ${PAGE_TAG}`,
-          campaign && `Kampaania: ${campaign}`
+          `Leht: ${PAGE_TAG}`
         ].filter(Boolean).join(" · ");
+        // Preserve the question and its source page before an optional referral tag.
+        const full = campaign ? content + " · Kampaania: " + campaign : content;
+        return linked && full.length > 600 ? content : full;
       };
 
 
